@@ -59,12 +59,20 @@ jobs:
         shell: pwsh
         run: |
           $p = Start-Process target/release/enchufa.exe -PassThru
-          Start-Sleep 15
-          if ($p.HasExited) { throw "La ventana se ha cerrado sola con error $($p.ExitCode)" }
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
           $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height
-          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $g = [System.Drawing.Graphics]::FromImage($b)
+          # El primer arranque de WebView2 puede ser lento: espera a que aparezca la chapa, un minuto como mucho.
+          foreach ($i in 1..12) {
+            Start-Sleep 5
+            if ($p.HasExited) { throw "La ventana se ha cerrado sola con error $($p.ExitCode)" }
+            $g.CopyFromScreen(0, 0, 0, 0, $b.Size)
+            $n = 0
+            for ($x = 0; $x -lt $r.Width; $x += 8) { for ($y = 0; $y -lt $r.Height; $y += 8) { $c = $b.GetPixel($x, $y); if (($c.R -eq 195 -and $c.G -eq 201) -or ($c.R -eq 75 -and $c.G -eq 82)) { $n++ } } }
+            "A los $($i * 5) s: $n puntos de chapa"
+            if ($n -gt 200) { Start-Sleep 5; $g.CopyFromScreen(0, 0, 0, 0, $b.Size); break }
+          }
           $b.Save("$pwd/ventana.png")
           Stop-Process $p
       - name: La ventana no está en blanco

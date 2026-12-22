@@ -116,7 +116,9 @@ impl Drop for Paquete {
 fn extraer(zip: File, taller: &Path) -> Result<(PathBuf, PathBuf), String> {
     let mal = |_| "El zip está dañado o incompleto. Descárgalo otra vez".to_string();
     let mut z = zip::ZipArchive::new(zip).map_err(mal)?;
-    let exes: Vec<usize> = (0..z.len()).filter(|i| z.name_for_index(*i).and_then(Result::ok).is_some_and(|n| n.to_lowercase().ends_with(".exe"))).collect();
+    let exes: Vec<usize> = (0..z.len())
+        .filter(|i| z.name_for_index(*i).and_then(Result::ok).is_some_and(|n| n.to_lowercase().ends_with(".exe")))
+        .collect();
     let [uno] = exes[..] else {
         return Err("Esperaba un solo instalador dentro del zip".into());
     };

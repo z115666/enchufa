@@ -21,7 +21,7 @@ const cuantos = n => ['Cero', 'Una', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', '
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const QUIEN = { app: 'Podré hacerlo yo', permiso: 'Podré hacerlo con tu permiso', persona: 'Te toca a ti' };
 
-const E = { datos: null, vista: 'usb', usb: null, drv: null, dia: null, ocupado: false, dias: Number(leer('dias')) || 30, onda: {}, nov: { fase: 'no', lista: [], error: '' } };
+const E = { datos: null, vista: 'usb', usb: null, drv: null, dia: null, ocupado: false, dias: Number(leer('dias')) || 30, onda: {}, nov: { fase: 'no', lista: [], error: '' }, paq: { fase: 'no', ficha: null, error: '' } };
 const suyo = (a, x) => x.dispositivo && [a.id, ...(a.funciones || [])].some(i => i.toUpperCase() === x.dispositivo.toUpperCase());
 const delAparato = a => E.datos.hallazgos.filter(x => suyo(a, x));
 const parado = a => delAparato(a).some(x => x.regla === 'bluetooth-repetido');
@@ -109,14 +109,19 @@ function detalleUsb() {
 function pintarDrivers() {
   const D = E.datos.drivers, mal = d => E.datos.hallazgos.filter(x => x.dispositivo && x.dispositivo.toUpperCase() === d.id.toUpperCase());
   const N = E.nov, nuevos = N.lista.filter(n => !n.antigua), de = d => nuevos.find(n => n.dispositivo && n.dispositivo.toUpperCase() === d.id.toUpperCase());
+  const P = E.datos.programas || [], malos = P.filter(p => p.vulnerable);
   const viejos = [...D].sort((a, b) => (a.fecha || 0) - (b.fecha || 0));
-  if (!D.some(d => d.id === E.drv) && !nuevos.some(n => 'n:' + n.titulo === E.drv)) E.drv = nuevos.length ? 'n:' + nuevos[0].titulo : ((viejos.find(d => mal(d).length) || viejos[0]) || {}).id;
+  if (!D.some(d => d.id === E.drv) && !nuevos.some(n => 'n:' + n.titulo === E.drv) && !P.some(p => 'p:' + p.clave === E.drv)) E.drv = malos.length ? 'p:' + malos[0].clave : nuevos.length ? 'n:' + nuevos[0].titulo : ((viejos.find(d => mal(d).length) || viejos[0]) || {}).id;
   const fila = d => h('button', { class: 'fila', 'aria-pressed': String(d.id === E.drv), click: () => { E.drv = d.id; pintarDrivers(); } }, h('strong', {}, d.nombre), h('span', { class: mal(d).length ? 're' : '' }, d.version), h('span', { class: 'mut' }, d.fecha ? new Date(d.fecha * 1000).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : ''));
   const filaNueva = n => h('button', { class: 'fila', 'aria-pressed': String('n:' + n.titulo === E.drv), click: () => { E.drv = 'n:' + n.titulo; pintarDrivers(); } }, h('strong', {}, n.nombre), h('span', {}, n.nueva || 'Versión nueva'), h('span', { class: 'mut' }, n.fecha ? new Date(n.fecha * 1000).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : ''));
   const wu = h('section', { class: 'grp', id: 'novedades' }, h('h2', { role: 'status' }, { no: 'Versiones nuevas', busca: 'Busco versiones nuevas', mal: 'No he podido buscar versiones nuevas', ok: nuevos.length ? (nuevos.length === 1 ? 'Hay un driver nuevo' : 'Hay ' + nuevos.length + ' drivers nuevos') : 'Windows Update no ofrece nada más nuevo' }[N.fase]), h('p', { class: 'mut' }, { no: '', busca: 'Pregunto a Windows Update. Suele tardar un minuto y puedes seguir usando la app.', mal: N.error + '.', ok: nuevos.length ? 'Los ofrece Windows Update para tu equipo. Aún no los instalo yo.' : 'Algún fabricante puede tener uno más reciente en su web. Eso todavía no lo miro.' }[N.fase]), ...nuevos.map(filaNueva), N.fase === 'mal' ? h('button', { class: 'btn alt', click: buscarDrivers }, 'Buscar otra vez') : null);
+  const filaPrograma = p => h('button', { class: 'fila', 'aria-pressed': String('p:' + p.clave === E.drv), click: () => { E.drv = 'p:' + p.clave; pintarDrivers(); } }, h('strong', {}, p.nombre), h('span', { class: p.vulnerable ? 're' : '' }, p.version), h('span', { class: p.vulnerable ? 're' : 'mut' }, p.vulnerable ? 'Con fallo' : ''));
+  const fab = P.length ? h('section', { class: 'grp' }, h('h2', {}, 'Programas del fabricante'), h('p', { class: 'mut' }, 'Los actualizo con el instalador de su web oficial, después de comprobar la firma.'), ...P.map(filaPrograma)) : null;
   const grupo = (t, n, l) => l.length ? h('section', { class: 'grp' }, h('h2', {}, t), h('p', { class: 'mut' }, n), ...l.map(fila)) : null;
-  const g = [grupo('Dan problemas', 'Windows ha anotado fallos en estos dispositivos.', viejos.filter(d => mal(d).length)), wu, grupo('De otros fabricantes', 'De más antiguo a más nuevo. Antiguo no significa desactualizado.', viejos.filter(d => !mal(d).length && !de(d)))].filter(Boolean);
+  const g = [grupo('Dan problemas', 'Windows ha anotado fallos en estos dispositivos.', viejos.filter(d => mal(d).length)), fab, wu, grupo('De otros fabricantes', 'De más antiguo a más nuevo. Antiguo no significa desactualizado.', viejos.filter(d => !mal(d).length && !de(d)))].filter(Boolean);
   $('drivers').replaceChildren(...(g.length ? g : [h('p', { class: 'vacio' }, 'Solo tienes drivers incluidos en Windows. Windows Update los mantiene al día.')]));
+  const pro = P.find(p => 'p:' + p.clave === E.drv);
+  if (pro) { $('detalle-drv').replaceChildren(...detallePrograma(pro)); return; }
   const sel = nuevos.find(n => 'n:' + n.titulo === E.drv);
   if (sel) { $('detalle-drv').replaceChildren(h('h2', {}, sel.nombre), h('p', {}, sel.excluida ? 'Es firmware o un driver de almacenamiento. No lo instalaré yo: si falla, el PC podría no arrancar.' : 'Lo instalaré cuando esté lista la vuelta atrás. Hasta entonces, lo tienes en Windows Update.'), datos(['Tienes', sel.actual], ['Ofrece', sel.nueva || sel.titulo], ['Fecha', sel.fecha ? new Date(sel.fecha * 1000).toLocaleDateString('es-ES') : ''], ['Proveedor', sel.proveedor]), sel.excluida ? '' : h('p', { class: 'mut' }, 'En Windows: Configuración, Windows Update, Opciones avanzadas, Actualizaciones opcionales.')); return; }
   const d = D.find(x => x.id === E.drv);
@@ -155,6 +160,25 @@ function pintar() {
   if (E.vista === 'drv') pintarDrivers();
   if (E.vista === 'dia') pintarDiario();
   $('fuentes').replaceChildren(...E.datos.fuentes.map(f => h('li', {}, h('strong', {}, f.nombre), ': ', h('span', { class: f.aviso ? 'or' : 'mut' }, f.aviso || f.leidos + ' registros'))));
+}
+function detallePrograma(p) {
+  const { fase, ficha, error } = E.paq, bt = (t, f, alt) => h('button', { class: alt ? 'btn alt' : 'btn', click: f }, t);
+  const pon = (fase, extra = {}) => { E.paq = { fase, ficha: null, error: '', ...extra }; if (E.vista === 'drv' && E.datos) pintarDrivers(); };
+  const comprobar = async () => { pon('mira'); try { pon('listo', { ficha: await orden('comprobar_paquete', { clave: p.clave }) }); } catch (e) { pon('mal', { error: String(e) }); } };
+  const instalar = async () => {
+    const antes = p.version; pon('instala', { ficha });
+    try { await orden('instalar_paquete'); } catch (e) { pon('mal', { error: String(e) }); return; }
+    await revisar(); const q = (E.datos.programas || []).find(x => x.clave === p.clave);
+    pon(q && q.version !== antes ? 'hecho' : 'igual', { error: antes });
+  };
+  const olvidar = async () => { await orden('olvidar_paquete').catch(() => {}); pon('no'); };
+  const cab = [h('h2', {}, p.nombre), datos(['Tienes', p.version])];
+  if (fase === 'mira') return [...cab, h('h3', { role: 'status' }, 'Compruebo el archivo'), h('p', {}, 'Miro de dónde viene, que nadie lo haya cambiado y que la firma sea del fabricante. Si es grande, tarda un minuto.')];
+  if (fase === 'listo') return [...cab, h('h3', { role: 'status' }, 'El archivo es bueno. ¿Lo instalo?'), datos(['Instalará', ficha.version], ['Archivo', ficha.fichero], ['Firmado por', ficha.firmante], ['Origen', ficha.origen ? 'La web oficial' : 'Windows no lo anotó']), h('p', {}, 'Se abrirá el instalador del fabricante y Windows te pedirá permiso. No aceptes actualizaciones de BIOS o firmware desde él.'), h('p', { class: 'mut' }, 'Es un programa, no un driver: no puedo guardar copia. Si no te convence, se quita desde Aplicaciones de Windows.'), h('div', { class: 'botones' }, bt('Instalar', instalar), bt('No instalarlo', olvidar, true))];
+  if (fase === 'instala') return [...cab, h('h3', { role: 'status' }, 'Sigue los pasos del instalador'), h('p', {}, 'Cuando termine y lo cierres, vuelvo a revisar el equipo.')];
+  if (fase === 'hecho') return [...cab, h('h3', { role: 'status' }, 'Actualizado'), h('p', {}, 'Has pasado de la ' + error + ' a la ' + p.version + (p.vulnerable ? '. Sigue teniendo el fallo.' : '. Ya no tiene el fallo.'))];
+  const nota = fase === 'mal' ? [h('h3', { role: 'status', class: 're' }, 'No lo instalo'), h('p', {}, error + '.')] : fase === 'igual' ? [h('h3', { role: 'status' }, 'La versión no ha cambiado'), h('p', {}, 'Quizá cancelaste el instalador o te pide reiniciar el PC. Reinicia y pulsa «Revisar otra vez».')] : [h('p', {}, p.vulnerable ? p.aviso + ' Está corregido desde la ' + p.segura + '.' : p.vulnerable === false ? 'Tu versión no tiene fallos graves que yo conozca.' : 'No entiendo su número de versión, así que no sé si tiene el fallo.')];
+  return [...cab, ...nota, h('ol', { class: 'pasos' }, h('li', {}, 'Abre ' + p.web + ' y descarga el programa completo.'), h('li', {}, 'Déjalo en Descargas, sin abrirlo.'), h('li', {}, 'Pulsa «Comprobar la descarga».')), h('div', { class: 'botones' }, bt('Comprobar la descarga', comprobar), bt('Abrir ' + p.web, () => orden('abrir_web', { clave: p.clave }).catch(e => pon('mal', { error: String(e) })), true))];
 }
 async function buscarDrivers() {
   if (E.nov.fase === 'busca') return;

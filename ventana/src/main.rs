@@ -4,10 +4,10 @@
 use enchufa_motor::{
     informe,
     modelo::{Equipo, Hallazgo},
-    novedades, reglas, vista,
+    novedades, programas, reglas, vista,
 };
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{json, Value};
 use std::{
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -23,6 +23,10 @@ const VERSIONES: &str = "https://github.com/z115666/enchufa/releases/latest/down
 struct Ultima(Mutex<Option<(Equipo, Vec<Hallazgo>, u32)>>);
 #[derive(Default)]
 struct Pendiente(Mutex<Option<Update>>);
+
+/// Instalador comprobado que espera permiso. La interfaz nunca maneja su ruta.
+#[derive(Default)]
+struct Comprobado(Mutex<Option<enchufa_acciones::Paquete>>);
 
 #[derive(Serialize)]
 struct Version {
@@ -62,6 +66,39 @@ async fn buscar_drivers(ultima: State<'_, Ultima>) -> Result<Vec<Value>, String>
     let v = novedades::a_vista(&n, &e.dispositivos);
     e.novedades = Some(n);
     Ok(v)
+}
+
+#[tauri::command]
+fn abrir_web(clave: String) -> Result<(), String> {
+    enchufa_acciones::abrir_web(programas::conocido(&clave).ok_or("No conozco ese programa")?)
+}
+
+/// Comprueba lo que el usuario ha descargado. No ejecuta nada.
+#[tauri::command]
+async fn comprobar_paquete(app: AppHandle, clave: String, listo: State<'_, Comprobado>) -> Result<Value, String> {
+    let c = programas::conocido(&clave).ok_or("No conozco ese programa")?;
+    let descargas = app.path().download_dir().map_err(|_| "No encuentro la carpeta Descargas")?;
+    let taller = app.path().app_local_data_dir().map_err(|_| "No encuentro mi carpeta")?.join("paquetes");
+    *listo.0.lock().map_err(|_| "Error interno")? = None;
+    let p = tauri::async_runtime::spawn_blocking(move || enchufa_acciones::comprobar(c, &descargas, &taller))
+        .await
+        .map_err(|_| "La comprobación se ha interrumpido")??;
+    let v = json!({ "fichero": p.ficha.fichero, "firmante": p.ficha.firmante, "version": p.ficha.version, "origen": p.ficha.origen });
+    *listo.0.lock().map_err(|_| "Error interno")? = Some(p);
+    Ok(v)
+}
+
+/// Lanza el instalador ya comprobado. Windows pide permiso y Enchufa espera a que termine.
+#[tauri::command]
+async fn instalar_paquete(listo: State<'_, Comprobado>) -> Result<(), String> {
+    let p = listo.0.lock().map_err(|_| "Error interno")?.take().ok_or("Primero hay que comprobar el archivo")?;
+    tauri::async_runtime::spawn_blocking(move || p.instalar()).await.map_err(|_| "La instalación se ha interrumpido")?
+}
+
+#[tauri::command]
+fn olvidar_paquete(listo: State<'_, Comprobado>) -> Result<(), String> {
+    *listo.0.lock().map_err(|_| "Error interno")? = None;
+    Ok(())
 }
 
 /// Guarda en Descargas el informe para compartir, sin números de serie.
@@ -127,7 +164,18 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Ultima::default())
         .manage(Pendiente::default())
-        .invoke_handler(tauri::generate_handler![revisar, buscar_drivers, guardar_informe, buscar_version, instalar_version])
+        .manage(Comprobado::default())
+        .invoke_handler(tauri::generate_handler![
+            revisar,
+            buscar_drivers,
+            abrir_web,
+            comprobar_paquete,
+            instalar_paquete,
+            olvidar_paquete,
+            guardar_informe,
+            buscar_version,
+            instalar_version
+        ])
         .run(tauri::generate_context!());
     if let Err(e) = r {
         eprintln!("No se ha podido abrir la ventana: {e}");

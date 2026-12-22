@@ -5,6 +5,7 @@ pub mod fecha;
 pub mod informe;
 pub mod modelo;
 pub mod novedades;
+pub mod programas;
 pub mod reglas;
 pub mod setupapi;
 pub mod usb;

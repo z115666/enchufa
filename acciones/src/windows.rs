@@ -1,0 +1,302 @@
+use crate::{buscar, origen, Ficha};
+use enchufa_motor::programas::{anterior, es_oficial, Conocido};
+use enchufa_sistema::version_fichero;
+use std::{
+    fs::File,
+    io::{Read, Write},
+    os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
+    path::{Path, PathBuf},
+    time::{SystemTime, UNIX_EPOCH},
+};
+use windows_sys::Win32::{
+    Foundation::{CloseHandle, GetLastError, CERT_E_REVOCATION_FAILURE, CERT_E_REVOKED, CRYPT_E_REVOCATION_OFFLINE, ERROR_CANCELLED, HANDLE, TRUST_E_BAD_DIGEST, TRUST_E_NOSIGNATURE},
+    Security::{
+        Cryptography::{szOID_ORGANIZATION_NAME, CertGetNameStringW, CERT_NAME_ATTR_TYPE},
+        WinTrust::*,
+    },
+    System::Threading::{WaitForSingleObject, INFINITE},
+    UI::{
+        Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW},
+        WindowsAndMessaging::SW_SHOWNORMAL,
+    },
+};
+
+const MAXIMO: u64 = 4 << 30;
+const LEER: u32 = 1; // FILE_SHARE_READ: mientras está abierto, nadie puede cambiarlo ni borrarlo.
+
+fn ancho(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
+    s.as_ref().encode_wide().chain([0]).collect()
+}
+
+fn bloquear(ruta: &Path) -> Result<File, String> {
+    std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(LEER)
+        .open(ruta)
+        .map_err(|e| format!("No puedo abrir el archivo: {e}"))
+}
+
+/// Titular del certificado si Windows da la firma por buena: contenido intacto, cadena de
+/// confianza válida y ningún certificado revocado.
+pub fn firma(ruta: &Path, f: &File) -> Result<String, String> {
+    let r = ancho(ruta);
+    let mut fichero = WINTRUST_FILE_INFO {
+        cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
+        pcwszFilePath: r.as_ptr(),
+        hFile: f.as_raw_handle() as HANDLE,
+        pgKnownSubject: std::ptr::null_mut(),
+    };
+    let mut d = WINTRUST_DATA {
+        cbStruct: size_of::<WINTRUST_DATA>() as u32,
+        dwUIChoice: WTD_UI_NONE,
+        fdwRevocationChecks: WTD_REVOKE_WHOLECHAIN,
+        dwUnionChoice: WTD_CHOICE_FILE,
+        Anonymous: WINTRUST_DATA_0 { pFile: &mut fichero },
+        dwStateAction: WTD_STATEACTION_VERIFY,
+        dwProvFlags: WTD_REVOCATION_CHECK_CHAIN_EXCLUDE_ROOT,
+        ..Default::default()
+    };
+    let mut accion = WINTRUST_ACTION_GENERIC_VERIFY_V2;
+    // SAFETY: `d` y lo que apunta (`fichero`, `r`) viven hasta el cierre de más abajo.
+    let c = unsafe { WinVerifyTrust(std::ptr::null_mut(), &mut accion, (&raw mut d).cast()) };
+    let titular = if c == 0 { organizacion(d.hWVTStateData) } else { None };
+    d.dwStateAction = WTD_STATEACTION_CLOSE;
+    // SAFETY: libera el estado de la llamada anterior con la misma estructura.
+    unsafe { WinVerifyTrust(std::ptr::null_mut(), &mut accion, (&raw mut d).cast()) };
+    match c {
+        0 => titular.ok_or_else(|| "La firma es válida, pero no dice de quién es".into()),
+        TRUST_E_NOSIGNATURE => Err("El archivo no está firmado".into()),
+        TRUST_E_BAD_DIGEST => Err("El archivo ha cambiado después de firmarse".into()),
+        CERT_E_REVOKED => Err("El fabricante retiró el certificado de este archivo".into()),
+        CERT_E_REVOCATION_FAILURE | CRYPT_E_REVOCATION_OFFLINE => Err("No puedo comprobar si el certificado sigue en vigor. Hace falta internet".into()),
+        c => Err(format!("Windows no se fía de la firma (0x{:08X})", c as u32)),
+    }
+}
+
+fn organizacion(estado: HANDLE) -> Option<String> {
+    // SAFETY: `estado` viene de una verificación correcta aún sin cerrar. Se comprueba cada puntero.
+    unsafe {
+        let p = WTHelperProvDataFromStateData(estado);
+        if p.is_null() {
+            return None;
+        }
+        let s = WTHelperGetProvSignerFromChain(p, 0, 0, 0);
+        if s.is_null() || (*s).csCertChain == 0 || (*s).pasCertChain.is_null() {
+            return None;
+        }
+        let cert = (*(*s).pasCertChain).pCert;
+        if cert.is_null() {
+            return None;
+        }
+        let mut b = [0u16; 256];
+        let n = CertGetNameStringW(cert, CERT_NAME_ATTR_TYPE, 0, szOID_ORGANIZATION_NAME.cast(), b.as_mut_ptr(), b.len() as u32) as usize;
+        (n > 1).then(|| String::from_utf16_lossy(&b[..n - 1]))
+    }
+}
+
+/// Instalador ya comprobado. Mientras exista, su fichero está bloqueado contra cambios.
+pub struct Paquete {
+    pub ficha: Ficha,
+    ruta: PathBuf,
+    bloqueo: Option<File>,
+    /// Carpeta temporal que se borra al terminar.
+    carpeta: Option<PathBuf>,
+}
+
+impl Drop for Paquete {
+    fn drop(&mut self) {
+        self.bloqueo = None;
+        if let Some(c) = &self.carpeta {
+            let _ = std::fs::remove_dir_all(c);
+        }
+    }
+}
+
+/// Saca el único instalador del zip a una carpeta propia y nueva.
+fn extraer(zip: File, taller: &Path) -> Result<(PathBuf, PathBuf), String> {
+    let mal = |_| "El zip está dañado o incompleto. Descárgalo otra vez".to_string();
+    let mut z = zip::ZipArchive::new(zip).map_err(mal)?;
+    let exes: Vec<usize> = (0..z.len()).filter(|i| z.name_for_index(*i).and_then(Result::ok).is_some_and(|n| n.to_lowercase().ends_with(".exe"))).collect();
+    let [uno] = exes[..] else {
+        return Err("Esperaba un solo instalador dentro del zip".into());
+    };
+    let mut dentro = z.by_index(uno).map_err(|_| "No puedo leer el zip")?;
+    if dentro.size() > MAXIMO {
+        return Err("El instalador es demasiado grande".into());
+    }
+    let sello = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let carpeta = taller.join(format!("paquete-{}-{sello}", std::process::id()));
+    std::fs::create_dir_all(taller)
+        .and_then(|()| std::fs::create_dir(&carpeta))
+        .map_err(|e| format!("No puedo preparar la carpeta: {e}"))?;
+    // El nombre lo pone Enchufa: el de dentro del zip no se usa como ruta.
+    let ruta = carpeta.join("instalador.exe");
+    let copia = File::create_new(&ruta).and_then(|mut f| std::io::copy(&mut (&mut dentro).take(MAXIMO), &mut f).and_then(|_| f.flush()));
+    if let Err(e) = copia {
+        let _ = std::fs::remove_dir_all(&carpeta);
+        return Err(format!("No puedo extraer el instalador: {e}"));
+    }
+    Ok((ruta, carpeta))
+}
+
+/// Busca la descarga en `descargas`, y comprueba origen, firma, fabricante, producto y versión.
+pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquete, String> {
+    let bajado = buscar(c, descargas).ok_or_else(|| format!("No veo en Descargas ningún archivo de {}", c.nombre))?;
+    let nombre = bajado.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    let origen = origen(&bajado);
+    if let Some(o) = origen.as_deref().filter(|o| !es_oficial(o, c.dominio)) {
+        return Err(format!("{nombre} no viene de {}, sino de {}", c.dominio, o.split('/').nth(2).unwrap_or("otro sitio")));
+    }
+    let f = bloquear(&bajado)?;
+    let (ruta, carpeta) = if nombre.to_lowercase().ends_with(".zip") {
+        let (r, k) = extraer(f, taller)?;
+        (r, Some(k))
+    } else {
+        (bajado, None)
+    };
+    // Desde aquí, cualquier salida con error borra la carpeta: lo hace `Paquete` al soltarse.
+    let mut p = Paquete {
+        ficha: Ficha {
+            fichero: nombre,
+            firmante: String::new(),
+            version: String::new(),
+            origen,
+        },
+        ruta,
+        bloqueo: None,
+        carpeta,
+    };
+    let f = bloquear(&p.ruta)?;
+    p.ficha.firmante = firma(&p.ruta, &f)?;
+    p.bloqueo = Some(f);
+    if p.ficha.firmante != c.firmante {
+        return Err(format!("La firma es de «{}», no de {}", p.ficha.firmante, c.firmante));
+    }
+    let (version, producto) = version_fichero(&p.ruta).ok_or("El archivo no dice qué versión es")?;
+    if !producto.to_lowercase().starts_with(&c.nombre.to_lowercase()) {
+        return Err(format!("Está firmado por el fabricante, pero es otro programa: «{producto}»"));
+    }
+    if anterior(&version, c.segura) != Some(false) {
+        return Err(format!("Es la versión {version}, que tiene el fallo grave. Descarga una más nueva"));
+    }
+    p.ficha.version = version;
+    Ok(p)
+}
+
+fn lanzar(verbo: &str, que: &Path) -> Result<HANDLE, String> {
+    let (v, q) = (ancho(verbo), ancho(que));
+    let mut i = SHELLEXECUTEINFOW {
+        cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
+        fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+        lpVerb: v.as_ptr(),
+        lpFile: q.as_ptr(),
+        nShow: SW_SHOWNORMAL,
+        ..Default::default()
+    };
+    // SAFETY: cadenas terminadas en cero que viven durante la llamada.
+    if unsafe { ShellExecuteExW(&mut i) } == 0 {
+        // SAFETY: consulta el último error del hilo.
+        return Err(match unsafe { GetLastError() } {
+            ERROR_CANCELLED => "No has dado permiso a Windows, así que no he instalado nada".into(),
+            c => format!("Windows no ha podido abrirlo (código {c})"),
+        });
+    }
+    Ok(i.hProcess)
+}
+
+impl Paquete {
+    /// Lanza el instalador, que pide permiso con el aviso de Windows, y espera a que termine.
+    pub fn instalar(self) -> Result<(), String> {
+        let h = lanzar("runas", &self.ruta)?;
+        if !h.is_null() {
+            // SAFETY: `h` es el proceso recién creado; se cierra una sola vez.
+            unsafe {
+                WaitForSingleObject(h, INFINITE);
+                CloseHandle(h);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Abre en el navegador la página oficial, que está escrita en el código.
+pub fn abrir_web(c: &Conocido) -> Result<(), String> {
+    let h = lanzar("open", Path::new(c.web))?;
+    if !h.is_null() {
+        // SAFETY: identificador devuelto por Windows que no se usa más.
+        unsafe { CloseHandle(h) };
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use enchufa_motor::programas::CONOCIDOS;
+
+    fn edge() -> Option<PathBuf> {
+        [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .find(|p| p.is_file())
+    }
+    fn carpeta(n: &str) -> PathBuf {
+        let c = std::env::temp_dir().join(format!("enchufa-prueba-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&c);
+        std::fs::create_dir_all(&c).expect("carpeta");
+        c
+    }
+    fn leer_firma(p: &Path) -> Result<String, String> {
+        firma(p, &bloquear(p)?)
+    }
+
+    #[test]
+    fn acepta_una_firma_buena_y_rechaza_un_byte_cambiado() {
+        let Some(e) = edge() else { return };
+        assert_eq!(leer_firma(&e).as_deref(), Ok("Microsoft Corporation"));
+        let copia = carpeta("byte").join("x.exe");
+        let mut b = std::fs::read(&e).expect("leer");
+        let medio = b.len() / 2;
+        b[medio] ^= 1;
+        std::fs::write(&copia, b).expect("escribir");
+        assert!(leer_firma(&copia).is_err_and(|e| e.contains("ha cambiado")));
+    }
+    #[test]
+    fn rechaza_lo_que_no_esta_firmado() {
+        let yo = std::env::current_exe().expect("ruta");
+        assert!(leer_firma(&yo).is_err_and(|e| e.contains("no está firmado")));
+    }
+    #[test]
+    fn un_archivo_de_otro_fabricante_no_pasa_y_no_deja_restos() {
+        let Some(e) = edge() else { return };
+        let (d, t) = (carpeta("otro"), carpeta("taller"));
+        let mut z = zip::ZipWriter::new(File::create(d.join("GCC_99.zip")).expect("zip"));
+        z.start_file("..\\..\\malo.exe", zip::write::SimpleFileOptions::default()).expect("entrada");
+        z.write_all(&std::fs::read(e).expect("leer")).expect("escribir");
+        z.finish().expect("cerrar");
+        let r = comprobar(&CONOCIDOS[0], &d, &t).map(|p| p.ficha);
+        assert!(r.as_ref().is_err_and(|e| e.contains("Microsoft Corporation")), "{r:?}");
+        assert_eq!(std::fs::read_dir(&t).expect("taller").count(), 0);
+        assert!(!d.join("malo.exe").exists());
+    }
+    #[test]
+    fn mira_de_donde_viene() {
+        let d = carpeta("origen");
+        std::fs::write(d.join("GCC_1.exe"), b"x").expect("fichero");
+        std::fs::write(d.join("GCC_1.exe:Zone.Identifier"), "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://malo.es/GCC_1.exe\r\n").expect("origen");
+        let r = comprobar(&CONOCIDOS[0], &d, &d).map(|p| p.ficha);
+        assert!(r.is_err_and(|e| e.contains("malo.es")));
+    }
+    #[test]
+    fn mientras_se_comprueba_nadie_lo_cambia() {
+        let p = carpeta("bloqueo").join("x.bin");
+        std::fs::write(&p, b"a").expect("escribir");
+        let f = bloquear(&p).expect("abrir");
+        assert!(std::fs::write(&p, b"b").is_err() && std::fs::remove_file(&p).is_err());
+        drop(f);
+        assert!(std::fs::write(&p, b"b").is_ok());
+    }
+}

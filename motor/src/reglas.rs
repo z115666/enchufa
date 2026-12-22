@@ -27,6 +27,7 @@ pub fn diagnosticar(e: &Equipo) -> Vec<Hallazgo> {
     h.extend(bloqueados(e));
     h.extend(actualizaciones(e));
     h.extend(instalaciones(e));
+    h.extend(programas_vulnerables(e));
     h.iter_mut().for_each(|x| si_ya_no_pasa(e, x));
     h.sort_by(|a, b| (a.gravedad, std::cmp::Reverse(a.veces), a.regla).cmp(&(b.gravedad, std::cmp::Reverse(b.veces), b.regla)));
     h
@@ -512,6 +513,30 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
     v
 }
 
+/// Programas de fabricante con una versión que tiene un fallo de seguridad conocido.
+fn programas_vulnerables(e: &Equipo) -> Vec<Hallazgo> {
+    use crate::programas::{anterior, instalado, CONOCIDOS};
+    let viejo = CONOCIDOS
+        .iter()
+        .filter_map(|c| instalado(c, e).filter(|p| anterior(&p.version, c.segura) == Some(true)).map(|p| (c, p)));
+    viejo
+        .map(|(c, p)| Hallazgo {
+            regla: "programa-vulnerable",
+            gravedad: Gravedad::Alta,
+            quien: Quien::Permiso,
+            titulo: format!("{} tiene un fallo de seguridad", c.nombre),
+            explicacion: format!("{} Tienes la {}. Está corregido desde la {}.", c.aviso, p.version, c.segura),
+            que_hacer: "Actualizarlo desde Drivers, o desinstalarlo si no lo usas.".into(),
+            dispositivo: None,
+            veces: 1,
+            primera: None,
+            ultima: None,
+            momentos: vec![],
+            cambio: None,
+        })
+        .collect()
+}
+
 fn bloqueados(e: &Equipo) -> Vec<Hallazgo> {
     let mut por: BTreeMap<String, Vec<&Evento>> = BTreeMap::new();
     for x in de(e, "Microsoft-Windows-CodeIntegrity", &[3023, 3033, 3077]) {
@@ -902,5 +927,17 @@ mod pruebas {
         };
         assert_eq!(caso(2).gravedad, Gravedad::Media);
         assert!(caso(9).gravedad == Gravedad::Baja && caso(9).explicacion.contains("No se repite"));
+    }
+    #[test]
+    fn avisa_del_programa_vulnerable() {
+        let e = |v: &str| Equipo {
+            programas: vec![crate::modelo::Programa {
+                nombre: "GIGABYTE Control Center".into(),
+                version: v.into(),
+            }],
+            ..Default::default()
+        };
+        assert_eq!(reglas(&e("26.03.31.01")), ["programa-vulnerable"]);
+        assert!(diagnosticar(&e("26.12.14.01")).is_empty());
     }
 }

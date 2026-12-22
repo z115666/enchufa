@@ -52,6 +52,13 @@ pub struct Disco {
     pub nombre: String,
 }
 
+/// Programa instalado de un fabricante conocido.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Programa {
+    pub nombre: String,
+    pub version: String,
+}
+
 /// Driver que ofrece Windows Update y no está instalado.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Novedad {
@@ -77,6 +84,7 @@ pub struct Equipo {
     pub dispositivos: Vec<Dispositivo>,
     pub eventos: Vec<Evento>,
     pub discos: Vec<Disco>,
+    pub programas: Vec<Programa>,
     /// `None` si aún no se ha preguntado a Windows Update.
     pub novedades: Option<Vec<Novedad>>,
     pub instalaciones_fallidas: Vec<InstalacionFallida>,

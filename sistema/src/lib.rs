@@ -6,7 +6,11 @@ mod dispositivos;
 #[cfg(windows)]
 mod novedades;
 #[cfg(windows)]
+mod programas;
+#[cfg(windows)]
 mod registros;
+#[cfg(windows)]
+pub use programas::version_fichero;
 
 use enchufa_motor::modelo::{Equipo, Novedad};
 
@@ -23,6 +27,7 @@ pub fn leer(dias: u32) -> Equipo {
     let mut e = Equipo::default();
     dispositivos::leer(&mut e);
     discos::leer(&mut e);
+    programas::leer(&mut e);
     registros::leer(&mut e, dias);
     e
 }

@@ -687,8 +687,9 @@ checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
 name = "enchufa"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
+ "enchufa-acciones",
  "enchufa-motor",
  "enchufa-sistema",
  "serde",
@@ -699,8 +700,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "enchufa-acciones"
+version = "0.3.0"
+dependencies = [
+ "enchufa-motor",
+ "enchufa-sistema",
+ "windows-sys 0.101.0",
+ "zip",
+]
+
+[[package]]
 name = "enchufa-cli"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "enchufa-motor",
  "enchufa-sistema",
@@ -709,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "enchufa-motor"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "quick-xml",
  "serde",
@@ -718,7 +729,7 @@ dependencies = [
 
 [[package]]
 name = "enchufa-sistema"
-version = "0.2.3"
+version = "0.3.0"
 dependencies = [
  "enchufa-motor",
  "windows",
@@ -4581,6 +4592,7 @@ checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
 dependencies = [
  "constant_time_eq",
  "crc32fast",
+ "flate2",
  "getrandom 0.4.4",
  "indexmap 2.15.0",
  "libc",

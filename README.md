@@ -26,7 +26,8 @@ cargo run -p enchufa-cli      # la terminal
 ## Cómo está hecho
 
 - `motor`: las reglas. No toca el sistema, así que se prueba en cualquier equipo.
-- `sistema`: lee Windows. Es la única parte con código `unsafe`, y solo llama a funciones de consulta.
+- `sistema`: lee Windows, y solo llama a funciones de consulta.
+- `acciones`: comprueba el instalador de un fabricante y lo lanza con tu permiso. Es lo único que ejecuta algo.
 - `ventana`: la app, con Tauri. La interfaz está en `ventana/web`, sin dependencias de JavaScript.
 - `cli`: la línea de comandos.
 

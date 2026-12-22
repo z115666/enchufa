@@ -12,6 +12,7 @@ workspace = true
 tauri-build = "2.8"
 
 [dependencies]
+enchufa-acciones = { path = "../acciones" }
 enchufa-motor = { path = "../motor" }
 enchufa-sistema = { path = "../sistema" }
 serde = { version = "1", features = ["derive"] }

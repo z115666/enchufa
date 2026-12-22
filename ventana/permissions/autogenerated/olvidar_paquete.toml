@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-olvidar-paquete"
+description = "Enables the olvidar_paquete command without any pre-configured scope."
+commands.allow = ["olvidar_paquete"]
+
+[[permission]]
+identifier = "deny-olvidar-paquete"
+description = "Denies the olvidar_paquete command without any pre-configured scope."
+commands.deny = ["olvidar_paquete"]

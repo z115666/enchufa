@@ -82,7 +82,8 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 
 ### Sprint 4: seguridad de drivers (v0.4)
 - [ ] Contraste con la lista de drivers vulnerables de Microsoft
-- [ ] Aviso de los drivers vulnerables de GIGABYTE Control Center (hasta 26.03.31.01), por versión o hash
+- [x] Aviso de GIGABYTE Control Center vulnerable, por la versión instalada (0.3.0)
+- [ ] Aviso de sus drivers sueltos si el programa ya no está
 - [ ] Contraste con LOLDrivers, tras revisar su licencia
 - [ ] Retirada guiada con copia
 
@@ -90,7 +91,8 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [x] Alcance aprobado (22 dic 2026)
 - [x] Prototipo del permiso y la vuelta atrás, aprobado (22 dic 2026)
 - [x] Estudio de viabilidad: [docs/drivers-de-terceros.md](docs/drivers-de-terceros.md)
-- [ ] Comprobar e instalar un paquete descargado por el usuario
+- [x] Comprobar y lanzar un programa de fabricante descargado por el usuario: GIGABYTE Control Center (0.3.0)
+- [ ] Comprobar e instalar un driver suelto descargado por el usuario, con copia y vuelta atrás
 - [ ] Primer conector con descarga
 
 ### Sprint 5: piloto automático (v0.5)

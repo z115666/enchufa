@@ -32,11 +32,11 @@ jobs:
           $i.fuentes | Format-Table nombre, leidos, aviso -AutoSize | Out-String -Width 200
           if ($i.dispositivos.Count -lt 10) { throw "Solo ha visto $($i.dispositivos.Count) dispositivos" }
           if (-not ($i.fuentes | Where-Object { $_.nombre -eq "System" -and -not $_.aviso })) { throw "No ha podido leer el registro System" }
-      - name: Sabe qué disco es cada uno
+      - name: Sabe qué disco es cada uno y pregunta a Windows Update
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/discos"
-          target/release/enchufa-cli.exe --salida "$RUNNER_TEMP/discos"
+          target/release/enchufa-cli.exe --drivers --salida "$RUNNER_TEMP/discos"
           python -c "import json,glob,sys; f=glob.glob(sys.argv[1]+'/*.json')[0]; d=json.load(open(f,encoding='utf-8'))['discos']; print(d); sys.exit(not d)" "$RUNNER_TEMP/discos"
       - name: Solo importa funciones de lectura
         shell: bash

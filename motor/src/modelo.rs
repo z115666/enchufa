@@ -52,6 +52,18 @@ pub struct Disco {
     pub nombre: String,
 }
 
+/// Driver que ofrece Windows Update y no está instalado.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Novedad {
+    pub titulo: String,
+    pub modelo: String,
+    pub proveedor: String,
+    pub clase: String,
+    pub hardware: String,
+    /// Fecha del driver, en segundos desde 1970.
+    pub fecha: Option<i64>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Fuente {
     pub nombre: String,
@@ -65,6 +77,8 @@ pub struct Equipo {
     pub dispositivos: Vec<Dispositivo>,
     pub eventos: Vec<Evento>,
     pub discos: Vec<Disco>,
+    /// `None` si aún no se ha preguntado a Windows Update.
+    pub novedades: Option<Vec<Novedad>>,
     pub instalaciones_fallidas: Vec<InstalacionFallida>,
     pub fuentes: Vec<Fuente>,
 }

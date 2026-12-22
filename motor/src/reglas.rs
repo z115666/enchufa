@@ -27,8 +27,21 @@ pub fn diagnosticar(e: &Equipo) -> Vec<Hallazgo> {
     h.extend(bloqueados(e));
     h.extend(actualizaciones(e));
     h.extend(instalaciones(e));
+    h.iter_mut().for_each(|x| si_ya_no_pasa(e, x));
     h.sort_by(|a, b| (a.gravedad, std::cmp::Reverse(a.veces), a.regla).cmp(&(b.gravedad, std::cmp::Reverse(b.veces), b.regla)));
     h
+}
+
+/// Lo que lleva una semana sin repetirse se cuenta, pero no compite con lo que pasa hoy.
+fn si_ya_no_pasa(e: &Equipo, h: &mut Hallazgo) {
+    let Some((ultima, ahora)) = h.ultima.zip(e.eventos.iter().map(|x| x.momento).max()) else { return };
+    let sigue = h.dispositivo.as_deref().and_then(|i| buscar(e, i)).is_some_and(|d| d.problema.is_some());
+    if ahora - ultima > 7 * DIA && !sigue {
+        h.explicacion += &format!(" No se repite desde el {}.", crate::fecha::marca(ultima));
+        if h.gravedad == Gravedad::Media {
+            h.gravedad = Gravedad::Baja;
+        }
+    }
 }
 
 fn igual(a: &str, b: &str) -> bool {
@@ -87,7 +100,7 @@ fn cambio_previo(e: &Equipo, es: impl Fn(&str) -> bool, primera: i64) -> Option<
 
 fn texto_cambio(c: &Evento) -> String {
     let v = c.dato("DriverVersion").filter(|v| !v.is_empty()).map(|v| format!(" a la versión {v}")).unwrap_or_default();
-    format!(" Empezó después de que el driver cambiara{v} el {}.", crate::fecha::escribir(c.momento))
+    format!(" Empezó después de que el driver cambiara{v} el {}.", crate::fecha::marca(c.momento))
 }
 
 /// Significado de los códigos del Administrador de dispositivos que merecen aviso.
@@ -271,20 +284,30 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
             let (primera, ultima) = extremos(&ev);
             let apagon = apagones(e).into_iter().find(|a| ev.iter().any(|x| precede(x, a)));
             let modelo = n.and_then(|n| e.discos.iter().find(|d| d.numero == n)).map(|d| d.nombre.as_str());
+            // Si va por USB, el culpable puede ser el cable o la caja, no el disco.
+            let caja = modelo.and_then(|m| {
+                e.dispositivos
+                    .iter()
+                    .find(|d| igual(&d.clase, "DiskDrive") && d.nombre.starts_with(m) && d.padre.to_ascii_uppercase().starts_with("USB\\"))
+            });
             let cual = match (n, modelo) {
                 (Some(n), Some(m)) => format!(" Es el disco {n} de Windows. Ahora ese número lo tiene {m}, aunque puede cambiar al reiniciar."),
                 (Some(n), None) => format!(" Es el disco {n} de Windows, que ahora no está conectado."),
                 _ => String::new(),
             };
-            let detras = apagon.map(|a| format!(" El {} el PC arrancó tras un apagado brusco, minutos después de estos errores.", crate::fecha::escribir(a.momento)));
+            let detras = apagon.map(|a| format!(" El {} el PC arrancó tras un apagado brusco, minutos después de estos errores.", crate::fecha::marca(a.momento)));
             v.push(Hallazgo {
                 regla,
                 gravedad: if ev.len() >= 100 || detras.is_some() { Gravedad::Alta } else { gravedad },
                 quien: Quien::Persona,
                 titulo: modelo.map_or_else(|| format!("Un disco {titulo}"), |m| format!("{m} {titulo}")),
                 explicacion: format!("{explicacion}{cual}{}", detras.unwrap_or_default()),
-                que_hacer: hacer.into(),
-                dispositivo: None,
+                que_hacer: if caja.is_some() {
+                    "Haz copia de lo que tengas en él. Después prueba otro cable y un puerto del propio PC. Si sigue, es la caja o el disco.".into()
+                } else {
+                    hacer.into()
+                },
+                dispositivo: caja.map(|d| d.padre.clone()),
                 veces: ev.len(),
                 primera,
                 ultima,
@@ -389,8 +412,12 @@ fn errores_nvidia(e: &Equipo) -> Option<Hallazgo> {
         return None;
     }
     let (primera, ultima) = extremos(&ev);
-    // El último dato es el mensaje; el primero, el nombre interno de la pantalla.
-    let texto: String = ev.last().and_then(|x| x.datos.last()).map(|(_, v)| v.chars().take(120).collect()).unwrap_or_default();
+    // El mensaje es el último texto: detrás suele venir un volcado hexadecimal ilegible.
+    let texto: String = ev
+        .last()
+        .and_then(|x| x.datos.iter().rev().find(|(_, v)| v.contains(' ') || !v.chars().all(|c| c.is_ascii_hexdigit())))
+        .map(|(_, v)| v.chars().take(120).collect())
+        .unwrap_or_default();
     Some(Hallazgo {
         regla: "grafica-errores",
         gravedad: Gravedad::Media,
@@ -668,8 +695,8 @@ mod pruebas {
             };
             diagnosticar(&e).remove(0).explicacion
         };
-        assert!(caso("9.8").contains(&crate::fecha::escribir(T - DIA)));
-        assert!(!caso("9.9").contains(&crate::fecha::escribir(T - DIA)));
+        assert!(caso("9.8").contains(&crate::fecha::marca(T - DIA)));
+        assert!(!caso("9.9").contains(&crate::fecha::marca(T - DIA)));
     }
     #[test]
     fn no_repite_el_mismo_dispositivo_en_dos_reglas() {
@@ -836,5 +863,44 @@ mod pruebas {
         assert!(diagnosticar(&i("SetupCopyOEMInf - x", "0x00000002")).is_empty());
         assert_eq!(reglas(&i("Device Install", "0x00000002")), ["instalacion-fallida"]);
         assert_eq!(reglas(&i("Device Install", "0xe0000203")), ["instalacion-fallida"]);
+    }
+    #[test]
+    fn un_disco_por_usb_señala_al_aparato() {
+        let e = Equipo {
+            dispositivos: vec![Dispositivo {
+                nombre: "TOSHIBA X USB Device".into(),
+                padre: "USB\\VID_0BDA\\1".into(),
+                ..dis("USBSTOR\\D", "DiskDrive", None)
+            }],
+            eventos: (0..4).map(|i| ev("disk", 153, T + i, &[("", "\\Device\\Harddisk3\\DR3")])).collect(),
+            discos: vec![crate::modelo::Disco {
+                numero: 3,
+                nombre: "TOSHIBA X".into(),
+            }],
+            ..Default::default()
+        };
+        let h = diagnosticar(&e).remove(0);
+        assert_eq!(h.dispositivo.as_deref(), Some("USB\\VID_0BDA\\1"));
+        assert!(h.que_hacer.contains("cable"));
+    }
+    #[test]
+    fn el_mensaje_de_nvidia_no_es_el_volcado() {
+        let e = Equipo {
+            eventos: (0..3)
+                .map(|i| ev("nvlddmkm", 13, T + i, &[("", "\\Device\\Video3"), ("", "Graphics Exception: ESR 0x1"), ("", "0000000002003000")]))
+                .collect(),
+            ..Default::default()
+        };
+        assert!(diagnosticar(&e)[0].explicacion.contains("Graphics Exception"));
+    }
+    #[test]
+    fn lo_que_ya_no_pasa_baja_de_gravedad() {
+        let caso = |dias: i64| {
+            let mut v: Vec<_> = (0..3).map(|i| ev("disk", 153, T + i, &[])).collect();
+            v.push(ev("otro", 1, T + dias * DIA, &[]));
+            diagnosticar(&Equipo { eventos: v, ..Default::default() }).remove(0)
+        };
+        assert_eq!(caso(2).gravedad, Gravedad::Media);
+        assert!(caso(9).gravedad == Gravedad::Baja && caso(9).explicacion.contains("No se repite"));
     }
 }

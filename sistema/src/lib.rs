@@ -4,9 +4,19 @@ mod discos;
 #[cfg(windows)]
 mod dispositivos;
 #[cfg(windows)]
+mod novedades;
+#[cfg(windows)]
 mod registros;
 
-use enchufa_motor::modelo::Equipo;
+use enchufa_motor::modelo::{Equipo, Novedad};
+
+/// Drivers que ofrece Windows Update. Usa internet y puede tardar un minuto.
+pub fn buscar_drivers() -> Result<Vec<Novedad>, String> {
+    #[cfg(windows)]
+    return novedades::buscar();
+    #[cfg(not(windows))]
+    Err("Esta versión solo lee equipos con Windows".into())
+}
 
 #[cfg(windows)]
 pub fn leer(dias: u32) -> Equipo {

@@ -4,16 +4,18 @@ use std::{path::PathBuf, process::ExitCode};
 
 const AYUDA: &str = "Enchufa: revisa drivers, USB y registros de Windows. No cambia nada.
 
-Uso: enchufa [--dias N] [--salida CARPETA] [--completo]
+Uso: enchufa [--dias N] [--salida CARPETA] [--completo] [--drivers]
 
   --dias N          Días de registros que revisa, de 1 a 365 (30 si no se indica)
   --salida CARPETA  Dónde guardar el informe (la carpeta actual si no se indica)
-  --completo        Incluye números de serie. No compartas ese informe";
+  --completo        Incluye números de serie. No compartas ese informe
+  --drivers         Pregunta también a Windows Update por drivers nuevos. No instala nada";
 
 struct Opciones {
     dias: u32,
     salida: PathBuf,
     completo: bool,
+    drivers: bool,
 }
 
 fn opciones() -> Result<Option<Opciones>, String> {
@@ -21,6 +23,7 @@ fn opciones() -> Result<Option<Opciones>, String> {
         dias: 30,
         salida: PathBuf::from("."),
         completo: false,
+        drivers: false,
     };
     let mut a = std::env::args_os().skip(1);
     while let Some(x) = a.next() {
@@ -34,6 +37,7 @@ fn opciones() -> Result<Option<Opciones>, String> {
             }
             Some("--salida") => o.salida = a.next().ok_or("--salida necesita una carpeta")?.into(),
             Some("--completo") => o.completo = true,
+            Some("--drivers") => o.drivers = true,
             Some("--ayuda" | "--help" | "-h") => return Ok(None),
             _ => return Err(format!("No conozco la opción {}", x.to_string_lossy())),
         }
@@ -57,7 +61,7 @@ fn main() -> ExitCode {
         }
     };
     println!("Revisando el equipo. Solo leo, no cambio nada.");
-    let e = enchufa_sistema::leer(o.dias);
+    let mut e = enchufa_sistema::leer(o.dias);
     let h = reglas::diagnosticar(&e);
     for x in &h {
         let q = match x.quien {
@@ -66,6 +70,17 @@ fn main() -> ExitCode {
             Quien::Persona => "Te toca a ti",
         };
         println!("\n{} ({} {})\n  {q}: {}", x.titulo, x.veces, if x.veces == 1 { "vez" } else { "veces" }, x.que_hacer);
+    }
+    if o.drivers {
+        println!("\nPregunto a Windows Update. Puede tardar un minuto.");
+        match enchufa_sistema::buscar_drivers() {
+            Ok(n) => {
+                println!("Ofrece {} drivers.", n.len());
+                n.iter().for_each(|x| println!("  {}", x.titulo));
+                e.novedades = Some(n);
+            }
+            Err(x) => println!("{x}."),
+        }
     }
     println!("\n{} dispositivos, {} eventos, {} hallazgos.", e.dispositivos.len(), e.eventos.len(), h.len());
     for f in e.fuentes.iter().filter(|f| f.aviso.is_some()) {

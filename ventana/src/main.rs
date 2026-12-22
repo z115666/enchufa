@@ -4,7 +4,7 @@
 use enchufa_motor::{
     informe,
     modelo::{Equipo, Hallazgo},
-    reglas, vista,
+    novedades, reglas, vista,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -48,6 +48,19 @@ async fn revisar(dias: u32, ultima: State<'_, Ultima>) -> Result<Value, String> 
     let ahora = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let v = vista::a_vista(&e, &h, dias, ahora);
     *ultima.0.lock().map_err(|_| "Error interno")? = Some((e, h, dias));
+    Ok(v)
+}
+
+/// Pregunta a Windows Update por drivers nuevos. No descarga ni instala ninguno.
+#[tauri::command]
+async fn buscar_drivers(ultima: State<'_, Ultima>) -> Result<Vec<Value>, String> {
+    let n = tauri::async_runtime::spawn_blocking(enchufa_sistema::buscar_drivers)
+        .await
+        .map_err(|_| "La búsqueda se ha interrumpido")??;
+    let mut u = ultima.0.lock().map_err(|_| "Error interno")?;
+    let (e, ..) = u.as_mut().ok_or("Primero hay que revisar el equipo")?;
+    let v = novedades::a_vista(&n, &e.dispositivos);
+    e.novedades = Some(n);
     Ok(v)
 }
 
@@ -114,7 +127,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Ultima::default())
         .manage(Pendiente::default())
-        .invoke_handler(tauri::generate_handler![revisar, guardar_informe, buscar_version, instalar_version])
+        .invoke_handler(tauri::generate_handler![revisar, buscar_drivers, guardar_informe, buscar_version, instalar_version])
         .run(tauri::generate_context!());
     if let Err(e) = r {
         eprintln!("No se ha podido abrir la ventana: {e}");

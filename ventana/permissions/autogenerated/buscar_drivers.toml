@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-buscar-drivers"
+description = "Enables the buscar_drivers command without any pre-configured scope."
+commands.allow = ["buscar_drivers"]
+
+[[permission]]
+identifier = "deny-buscar-drivers"
+description = "Denies the buscar_drivers command without any pre-configured scope."
+commands.deny = ["buscar_drivers"]

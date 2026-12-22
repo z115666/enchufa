@@ -1,6 +1,6 @@
 //! Salida: JSON para la app y HTML para leer.
 use crate::{
-    fecha::escribir,
+    fecha::{escribir, resolver},
     modelo::{Equipo, Hallazgo, Quien},
 };
 use serde_json::{json, Value};
@@ -23,7 +23,14 @@ fn limpiar(t: &str) -> String {
 
 pub fn a_json(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> Value {
     let id = |s: &str| if completo { s.to_string() } else { sin_serie(s) };
-    let tx = |s: &str| if completo { s.to_string() } else { limpiar(s) };
+    let tx = |s: &str| {
+        let s = resolver(s);
+        if completo {
+            s
+        } else {
+            limpiar(&s)
+        }
+    };
     let mut recuento = std::collections::BTreeMap::new();
     for x in &e.eventos {
         *recuento.entry(format!("{} {}", x.proveedor, x.id)).or_insert(0u32) += 1;
@@ -45,6 +52,7 @@ pub fn a_json(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> Value {
         }).collect::<Vec<_>>(),
         "eventos": recuento,
         "discos": e.discos,
+        "novedades": e.novedades,
         "fuentes": e.fuentes,
     })
 }
@@ -59,7 +67,10 @@ fn esc(s: &str) -> String {
 }
 
 pub fn a_html(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> String {
-    let tx = |s: &str| esc(&if completo { s.to_string() } else { limpiar(s) });
+    let tx = |s: &str| {
+        let s = resolver(s);
+        esc(&if completo { s } else { limpiar(&s) })
+    };
     let mut c = String::new();
     for (q, titulo, nota) in [
         (Quien::App, "Lo haría yo solo", "Reversible y con copia previa."),

@@ -1,0 +1,94 @@
+//! Relaciona lo que ofrece Windows Update con lo que hay instalado.
+use crate::modelo::{Dispositivo, Novedad};
+use serde_json::{json, Value};
+
+/// Clases que Enchufa no instala: si algo sale mal, el equipo puede no arrancar.
+const EXCLUIDAS: &[&str] = &["Firmware", "SCSIAdapter", "HDC", "DiskDrive", "Volume"];
+
+/// Los títulos acaban en la versión: `MediaTek, Inc. - Net - 5.7.0.5275`.
+fn version(titulo: &str) -> &str {
+    let v = titulo.rsplit(" - ").next().unwrap_or_default().trim();
+    if v.contains('.') && v.chars().all(|c| c.is_ascii_digit() || c == '.') {
+        v
+    } else {
+        ""
+    }
+}
+
+fn numeros(v: &str) -> Vec<u64> {
+    v.split('.').filter_map(|n| n.parse().ok()).collect()
+}
+
+fn buscar<'a>(n: &Novedad, ds: &'a [Dispositivo]) -> Option<&'a Dispositivo> {
+    let hw = n.hardware.to_ascii_uppercase();
+    let encaja = |d: &&Dispositivo| {
+        // Tras el identificador del modelo solo puede venir otro campo o el número de serie.
+        !hw.is_empty() && d.id.to_ascii_uppercase().strip_prefix(&hw).is_some_and(|r| r.is_empty() || r.starts_with(['&', '\\']))
+    };
+    ds.iter().find(encaja).or_else(|| ds.iter().find(|d| !n.modelo.is_empty() && d.nombre.eq_ignore_ascii_case(&n.modelo)))
+}
+
+pub fn a_vista(ns: &[Novedad], ds: &[Dispositivo]) -> Vec<Value> {
+    ns.iter()
+        .map(|n| {
+            let (d, nueva) = (buscar(n, ds), version(&n.titulo));
+            // Windows Update elige por afinidad con el modelo, y a veces ofrece algo más antiguo.
+            let antigua = d.is_some_and(|d| !nueva.is_empty() && !d.version.is_empty() && d.proveedor.eq_ignore_ascii_case(&n.proveedor) && numeros(nueva) <= numeros(&d.version));
+            json!({
+                "titulo": n.titulo,
+                "nombre": d.map_or(if n.modelo.is_empty() { &n.titulo } else { &n.modelo }, |d| &d.nombre),
+                "dispositivo": d.map(|d| &d.id),
+                "actual": d.map(|d| &d.version),
+                "nueva": nueva,
+                "proveedor": n.proveedor,
+                "fecha": n.fecha,
+                "excluida": EXCLUIDAS.iter().any(|c| c.eq_ignore_ascii_case(&n.clase)),
+                "antigua": antigua,
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    fn n(titulo: &str, hardware: &str, clase: &str) -> Novedad {
+        Novedad {
+            titulo: titulo.into(),
+            hardware: hardware.into(),
+            clase: clase.into(),
+            proveedor: "Realtek".into(),
+            ..Default::default()
+        }
+    }
+    fn red() -> Vec<Dispositivo> {
+        vec![Dispositivo {
+            id: "PCI\\VEN_10EC&DEV_8125&SUBSYS_E0001458&REV_0C\\4&1".into(),
+            nombre: "Red".into(),
+            version: "1125.29.50.202".into(),
+            proveedor: "Realtek".into(),
+            ..Default::default()
+        }]
+    }
+    #[test]
+    fn encuentra_el_dispositivo_y_la_version() {
+        let v = a_vista(&[n("Realtek - Net - 1125.30.1.1", "pci\\ven_10ec&dev_8125", "Net")], &red());
+        assert_eq!(
+            (v[0]["nombre"].as_str(), v[0]["nueva"].as_str(), v[0]["antigua"].as_bool()),
+            (Some("Red"), Some("1125.30.1.1"), Some(false))
+        );
+    }
+    #[test]
+    fn no_confunde_modelos_parecidos() {
+        assert!(a_vista(&[n("x", "pci\\ven_10ec&dev_812", "Net")], &red())[0]["dispositivo"].is_null());
+        assert!(a_vista(&[n("x", "", "Net")], &red())[0]["dispositivo"].is_null());
+    }
+    #[test]
+    fn avisa_de_lo_antiguo_y_de_lo_que_no_toca() {
+        let v = a_vista(
+            &[n("Realtek - Net - 1125.4.0.0", "pci\\ven_10ec&dev_8125", "Net"), n("Dell - Firmware - 1.2.3", "", "Firmware")],
+            &red(),
+        );
+        assert_eq!((v[0]["antigua"].as_bool(), v[1]["excluida"].as_bool()), (Some(true), Some(true)));
+    }
+}

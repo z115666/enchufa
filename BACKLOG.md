@@ -73,7 +73,7 @@ Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el
 - [ ] Reinicio de un dispositivo concreto
 
 ### Sprint 3: actualizar con red de seguridad (v0.3)
-- [ ] Búsqueda en Windows Update, opcionales incluidos
+- [x] Búsqueda en Windows Update, opcionales incluidos (0.2.2, solo busca)
 - [ ] Punto de restauración y copia previa
 - [ ] Instalación de uno en uno, prueba y vuelta atrás
 - [ ] Pantalla de copias
@@ -88,7 +88,7 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 
 ### Drivers de fabricantes (repartido entre los sprints 3, 4 y 5)
 - [x] Alcance aprobado (22 dic 2026)
-- [ ] Prototipo del permiso y la vuelta atrás, pendiente de aprobación
+- [x] Prototipo del permiso y la vuelta atrás, aprobado (22 dic 2026)
 - [x] Estudio de viabilidad: [docs/drivers-de-terceros.md](docs/drivers-de-terceros.md)
 - [ ] Comprobar e instalar un paquete descargado por el usuario
 - [ ] Primer conector con descarga

@@ -31,6 +31,27 @@ pub fn escribir(t: i64) -> String {
     format!("{d:02}/{m:02}/{a} {:02}:{:02}", resto / 3600, resto % 3600 / 60)
 }
 
+/// Deja el instante dentro de un texto para que lo escriba quien lo muestra: la ventana usa
+/// la hora del equipo y el informe, UTC.
+pub fn marca(t: i64) -> String {
+    format!("⟦{t}⟧")
+}
+
+/// Sustituye las marcas por la fecha en UTC, y lo dice.
+pub fn resolver(texto: &str) -> String {
+    let mut salida = String::new();
+    let mut resto = texto;
+    while let Some((antes, tras)) = resto.split_once('⟦') {
+        salida += antes;
+        let Some((n, fin)) = tras.split_once('⟧') else {
+            return salida + tras;
+        };
+        salida += &n.parse().map_or_else(|_| n.to_string(), |t| format!("{} UTC", escribir(t)));
+        resto = fin;
+    }
+    salida + resto
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -44,6 +65,12 @@ mod pruebas {
             let iso = format!("{}-{}-{}T{}:00Z", &e[6..10], &e[3..5], &e[0..2], &e[11..]);
             assert_eq!(leer(&iso), Some(t - t % 60));
         }
+    }
+    #[test]
+    fn las_marcas_se_escriben_en_utc() {
+        assert_eq!(resolver(&format!("El {}, bien", marca(1_709_209_800))), "El 29/02/2024 12:30 UTC, bien");
+        assert_eq!(resolver("nada"), "nada");
+        assert_eq!(resolver("⟦x⟧ ⟦1"), "x 1");
     }
     #[test]
     fn rechaza_basura() {

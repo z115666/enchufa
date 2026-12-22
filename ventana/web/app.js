@@ -15,11 +15,13 @@ const guardar = (k, v) => { try { localStorage.setItem('enchufa-' + k, v); } cat
 const leer = k => { try { return localStorage.getItem('enchufa-' + k); } catch { return null; } };
 const dia = t => new Date(t * 1000).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
 const fecha = t => new Date(t * 1000).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+// El motor deja los instantes como ⟦segundos⟧ para escribirlos con la hora de este equipo.
+const conFechas = t => t.replace(/⟦(\d+)⟧/g, (_, s) => fecha(Number(s)));
 const cuantos = n => ['Cero', 'Una', 'Dos', 'Tres', 'Cuatro', 'Cinco', 'Seis', 'Siete', 'Ocho', 'Nueve'][n] || String(n);
 const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const QUIEN = { app: 'Podré hacerlo yo', permiso: 'Podré hacerlo con tu permiso', persona: 'Te toca a ti' };
 
-const E = { datos: null, vista: 'usb', usb: null, drv: null, dia: null, ocupado: false, dias: Number(leer('dias')) || 30, onda: {} };
+const E = { datos: null, vista: 'usb', usb: null, drv: null, dia: null, ocupado: false, dias: Number(leer('dias')) || 30, onda: {}, nov: { fase: 'no', lista: [], error: '' } };
 const delAparato = id => E.datos.hallazgos.filter(x => x.dispositivo && x.dispositivo.toUpperCase() === id.toUpperCase());
 
 const CUERPO = {
@@ -95,7 +97,7 @@ function pintarUsb() {
   detalleUsb();
 }
 const datos = (...f) => h('dl', {}, ...f.filter(([, v]) => v).flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]));
-const explica = x => h('div', {}, h('h3', {}, x.titulo), h('p', {}, x.explicacion), h('p', { class: 'mut' }, QUIEN[x.quien] + '. ' + x.que_hacer));
+const explica = x => h('div', {}, h('h3', {}, x.titulo), h('p', {}, conFechas(x.explicacion)), h('p', { class: 'mut' }, QUIEN[x.quien] + '. ' + x.que_hacer));
 function detalleUsb() {
   const c = $('detalle-usb'), a = E.datos && E.datos.usb.find(x => x.id === E.usb);
   if (!a) { c.replaceChildren(h('h2', {}, E.ocupado ? 'Un momento' : 'Sin aparatos USB'), h('p', {}, E.ocupado ? 'Leo tus dispositivos y los registros de Windows. No cambio nada.' : 'Windows no ve nada conectado por USB.')); return; }
@@ -104,12 +106,17 @@ function detalleUsb() {
 }
 function pintarDrivers() {
   const D = E.datos.drivers, mal = d => E.datos.hallazgos.filter(x => x.dispositivo && x.dispositivo.toUpperCase() === d.id.toUpperCase());
+  const N = E.nov, nuevos = N.lista.filter(n => !n.antigua), de = d => nuevos.find(n => n.dispositivo && n.dispositivo.toUpperCase() === d.id.toUpperCase());
   const viejos = [...D].sort((a, b) => (a.fecha || 0) - (b.fecha || 0));
-  if (!D.some(d => d.id === E.drv)) E.drv = ((viejos.find(d => mal(d).length) || viejos[0]) || {}).id;
+  if (!D.some(d => d.id === E.drv) && !nuevos.some(n => 'n:' + n.titulo === E.drv)) E.drv = nuevos.length ? 'n:' + nuevos[0].titulo : ((viejos.find(d => mal(d).length) || viejos[0]) || {}).id;
   const fila = d => h('button', { class: 'fila', 'aria-pressed': String(d.id === E.drv), click: () => { E.drv = d.id; pintarDrivers(); } }, h('strong', {}, d.nombre), h('span', { class: mal(d).length ? 're' : '' }, d.version), h('span', { class: 'mut' }, d.fecha ? new Date(d.fecha * 1000).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : ''));
+  const filaNueva = n => h('button', { class: 'fila', 'aria-pressed': String('n:' + n.titulo === E.drv), click: () => { E.drv = 'n:' + n.titulo; pintarDrivers(); } }, h('strong', {}, n.nombre), h('span', {}, n.nueva || 'Versión nueva'), h('span', { class: 'mut' }, n.fecha ? new Date(n.fecha * 1000).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' }) : ''));
+  const wu = h('section', { class: 'grp', id: 'novedades' }, h('h2', { role: 'status' }, { no: 'Versiones nuevas', busca: 'Busco versiones nuevas', mal: 'No he podido buscar versiones nuevas', ok: nuevos.length ? (nuevos.length === 1 ? 'Hay un driver nuevo' : 'Hay ' + nuevos.length + ' drivers nuevos') : 'Windows Update no ofrece nada más nuevo' }[N.fase]), h('p', { class: 'mut' }, { no: '', busca: 'Pregunto a Windows Update. Suele tardar un minuto y puedes seguir usando la app.', mal: N.error + '.', ok: nuevos.length ? 'Los ofrece Windows Update para tu equipo. Aún no los instalo yo.' : 'Algún fabricante puede tener uno más reciente en su web. Eso todavía no lo miro.' }[N.fase]), ...nuevos.map(filaNueva), N.fase === 'mal' ? h('button', { class: 'btn alt', click: buscarDrivers }, 'Buscar otra vez') : null);
   const grupo = (t, n, l) => l.length ? h('section', { class: 'grp' }, h('h2', {}, t), h('p', { class: 'mut' }, n), ...l.map(fila)) : null;
-  const g = [grupo('Dan problemas', 'Windows ha anotado fallos en estos dispositivos.', viejos.filter(d => mal(d).length)), grupo('De otros fabricantes', 'De más antiguo a más nuevo. Antiguo no significa desactualizado: aún no busco versiones nuevas.', viejos.filter(d => !mal(d).length))].filter(Boolean);
+  const g = [grupo('Dan problemas', 'Windows ha anotado fallos en estos dispositivos.', viejos.filter(d => mal(d).length)), wu, grupo('De otros fabricantes', 'De más antiguo a más nuevo. Antiguo no significa desactualizado.', viejos.filter(d => !mal(d).length && !de(d)))].filter(Boolean);
   $('drivers').replaceChildren(...(g.length ? g : [h('p', { class: 'vacio' }, 'Solo tienes drivers incluidos en Windows. Windows Update los mantiene al día.')]));
+  const sel = nuevos.find(n => 'n:' + n.titulo === E.drv);
+  if (sel) { $('detalle-drv').replaceChildren(h('h2', {}, sel.nombre), h('p', {}, sel.excluida ? 'Es firmware o un driver de almacenamiento. No lo instalaré yo: si falla, el PC podría no arrancar.' : 'Lo instalaré cuando esté lista la vuelta atrás. Hasta entonces, lo tienes en Windows Update.'), datos(['Tienes', sel.actual], ['Ofrece', sel.nueva || sel.titulo], ['Fecha', sel.fecha ? new Date(sel.fecha * 1000).toLocaleDateString('es-ES') : ''], ['Proveedor', sel.proveedor]), sel.excluida ? '' : h('p', { class: 'mut' }, 'En Windows: Configuración, Windows Update, Opciones avanzadas, Actualizaciones opcionales.')); return; }
   const d = D.find(x => x.id === E.drv);
   $('detalle-drv').replaceChildren(...(d ? [h('h2', {}, d.nombre), ...(mal(d).length ? mal(d).map(explica) : [h('p', {}, 'Funciona y no he visto fallos.')]), datos(['Versión', d.version], ['Fecha', d.fecha ? new Date(d.fecha * 1000).toLocaleDateString('es-ES') : ''], ['Proveedor', d.proveedor], ['Paquete', d.inf])] : []));
 }
@@ -130,7 +137,7 @@ function pintarDiario() {
     return h('button', { class: 'lane', 'aria-pressed': String(i === E.dia), click: () => { E.dia = i; pintarDiario(); } }, h('span', {}, h('strong', {}, x.titulo), h('br'), h('small', { class: x.quien === 'persona' ? 'or' : 'mut' }, QUIEN[x.quien])), hilo);
   }), h('p', { class: 'pie mut' }, h('span', {}, 'Rayo: Windows anotó un fallo'), h('span', {}, 'Enchufe: cambió el driver')));
   const x = H[E.dia], u = x.momentos.slice(-6).reverse();
-  $('detalle-dia').replaceChildren(h('h2', {}, x.titulo), h('p', {}, x.explicacion), h('div', {}, h('h3', {}, QUIEN[x.quien]), h('p', {}, x.que_hacer)), u.length ? h('div', {}, h('h3', {}, x.veces === 1 ? 'Una vez' : x.veces + ' veces' + (x.veces > u.length ? ', las últimas:' : '')), h('ul', {}, ...u.map(t => h('li', { class: 'mut' }, fecha(t))))) : h('p', { class: 'mut' }, 'Ocurre ahora mismo; Windows no guarda desde cuándo.'), h('p', { class: 'mut' }, 'Esta versión explica, pero todavía no arregla nada.'));
+  $('detalle-dia').replaceChildren(h('h2', {}, x.titulo), h('p', {}, conFechas(x.explicacion)), h('div', {}, h('h3', {}, QUIEN[x.quien]), h('p', {}, x.que_hacer)), u.length ? h('div', {}, h('h3', {}, x.veces === 1 ? 'Una vez' : x.veces + ' veces' + (x.veces > u.length ? ', las últimas:' : '')), h('ul', {}, ...u.map(t => h('li', { class: 'mut' }, fecha(t))))) : h('p', { class: 'mut' }, 'Ocurre ahora mismo; Windows no guarda desde cuándo.'), h('p', { class: 'mut' }, 'Esta versión explica, pero todavía no arregla nada.'));
 }
 function titular() {
   const D = E.datos, mal = D.usb.filter(a => estado(a) !== 'ok').length, resto = D.hallazgos.filter(x => !x.dispositivo || !D.usb.some(a => a.id.toUpperCase() === x.dispositivo.toUpperCase())).length;
@@ -147,6 +154,12 @@ function pintar() {
   if (E.vista === 'dia') pintarDiario();
   $('fuentes').replaceChildren(...E.datos.fuentes.map(f => h('li', {}, h('strong', {}, f.nombre), ': ', h('span', { class: f.aviso ? 'or' : 'mut' }, f.aviso || f.leidos + ' registros'))));
 }
+async function buscarDrivers() {
+  if (E.nov.fase === 'busca') return;
+  E.nov = { fase: 'busca', lista: [], error: '' }; if (E.vista === 'drv' && E.datos) pintarDrivers();
+  try { E.nov = { fase: 'ok', lista: await orden('buscar_drivers'), error: '' }; } catch (e) { E.nov = { fase: 'mal', lista: [], error: String(e) }; }
+  if (E.vista === 'drv' && E.datos) pintarDrivers();
+}
 async function revisar() {
   if (E.ocupado) return;
   E.ocupado = true; $('titular').textContent = 'Reviso tu equipo'; pintar();
@@ -157,7 +170,7 @@ async function revisar() {
     E.datos = d; if (!d.usb.some(a => a.id === E.usb)) E.usb = ((d.usb.find(a => estado(a) !== 'ok') || d.usb[0]) || {}).id || null;
     titular();
   } catch (e) { $('titular').textContent = 'No he podido revisar el equipo. ' + String(e); }
-  clearInterval(paseo); E.ocupado = false; pintar();
+  clearInterval(paseo); E.ocupado = false; pintar(); if (E.datos) buscarDrivers();
 }
 const V = { hay: null };
 function version(t, d, boton, p = 0) { $('v-titulo').textContent = t; $('v-texto').textContent = d; $('v-boton').hidden = !boton; if (boton) $('v-boton').textContent = boton; $('v-barra').style.width = p + '%'; }

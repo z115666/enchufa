@@ -45,6 +45,13 @@ pub struct InstalacionFallida {
     pub codigo: String,
 }
 
+/// Disco físico con el número que Windows le da ahora mismo.
+#[derive(Debug, Clone, Serialize)]
+pub struct Disco {
+    pub numero: u32,
+    pub nombre: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct Fuente {
     pub nombre: String,
@@ -57,6 +64,7 @@ pub struct Fuente {
 pub struct Equipo {
     pub dispositivos: Vec<Dispositivo>,
     pub eventos: Vec<Evento>,
+    pub discos: Vec<Disco>,
     pub instalaciones_fallidas: Vec<InstalacionFallida>,
     pub fuentes: Vec<Fuente>,
 }

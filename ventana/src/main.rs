@@ -29,6 +29,8 @@ struct Version {
     actual: String,
     nueva: Option<String>,
     notas: String,
+    /// Compilación sin clave de firma: no puede actualizarse sola.
+    pruebas: bool,
 }
 
 #[tauri::command]
@@ -66,7 +68,12 @@ fn guardar_informe(app: AppHandle, ultima: State<'_, Ultima>) -> Result<String, 
 async fn buscar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Result<Version, String> {
     let actual = app.package_info().version.to_string();
     if CLAVE.trim().is_empty() {
-        return Err("Esta compilación de pruebas no tiene clave de firma, así que no puede actualizarse".into());
+        return Ok(Version {
+            actual,
+            nueva: None,
+            notas: String::new(),
+            pruebas: true,
+        });
     }
     let url = VERSIONES.parse().map_err(|_| "Error interno")?;
     let buscador = app.updater_builder().pubkey(CLAVE.trim()).endpoints(vec![url]).and_then(|b| b.build()).map_err(|_| "Error interno")?;
@@ -76,6 +83,7 @@ async fn buscar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Resu
         actual,
         nueva: u.as_ref().map(|u| u.version.clone()),
         notas: u.as_ref().and_then(|u| u.body.clone()).unwrap_or_default(),
+        pruebas: false,
     };
     *pendiente.0.lock().map_err(|_| "Error interno")? = u;
     Ok(v)

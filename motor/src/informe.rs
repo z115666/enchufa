@@ -44,6 +44,7 @@ pub fn a_json(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> Value {
             v
         }).collect::<Vec<_>>(),
         "eventos": recuento,
+        "discos": e.discos,
         "fuentes": e.fuentes,
     })
 }

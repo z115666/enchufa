@@ -10,7 +10,7 @@ const VENTANA_CAMBIO: i64 = 7 * DIA;
 
 /// Eventos que consulta la app: canal e identificadores.
 pub const CONSULTAS: &[(&str, &[u32])] = &[
-    ("System", &[7, 11, 20, 41, 51, 129, 153, 157, 219, 1001, 4101]),
+    ("System", &[7, 11, 13, 14, 20, 41, 51, 129, 153, 157, 219, 1001, 4101]),
     ("Microsoft-Windows-Kernel-PnP/Configuration", &[400, 411]),
     ("Microsoft-Windows-CodeIntegrity/Operational", &[3023, 3033, 3077]),
 ];
@@ -22,6 +22,7 @@ pub fn diagnosticar(e: &Equipo) -> Vec<Hallazgo> {
     h.extend(no_carga(e));
     h.extend(discos(e));
     h.extend(pantalla(e));
+    h.extend(errores_nvidia(e));
     h.extend(reinicios(e));
     h.extend(bloqueados(e));
     h.extend(actualizaciones(e));
@@ -116,6 +117,19 @@ fn codigo(c: u32) -> Option<(Gravedad, Quien, &'static str, &'static str)> {
     })
 }
 
+/// Otro adaptador Bluetooth físico que sí funciona, si `d` es uno que no arranca.
+fn otra_radio<'a>(e: &'a Equipo, d: &Dispositivo) -> Option<&'a Dispositivo> {
+    // Los servicios y aparatos emparejados tienen la misma clase, pero cuelgan de BTH, no de USB o PCI.
+    let radio = |x: &Dispositivo| {
+        let id = x.id.to_ascii_uppercase();
+        igual(&x.clase, "Bluetooth") && (id.starts_with("USB\\") || id.starts_with("PCI\\"))
+    };
+    if !radio(d) || !matches!(d.problema, Some(10 | 31)) {
+        return None;
+    }
+    e.dispositivos.iter().find(|x| radio(x) && x.problema.is_none())
+}
+
 fn con_problema(e: &Equipo) -> Vec<Hallazgo> {
     let mut v = Vec::new();
     for d in &e.dispositivos {
@@ -125,6 +139,23 @@ fn con_problema(e: &Equipo) -> Vec<Hallazgo> {
         let ev: Vec<_> = de(e, PNP, &[411]).filter(|x| x.dispositivo().is_some_and(|i| igual(i, &d.id))).collect();
         let (primera, ultima) = extremos(&ev);
         let cambio = primera.and_then(|p| cambio_previo(e, |i| igual(i, &d.id), p));
+        if let Some(otra) = otra_radio(e, d) {
+            v.push(Hallazgo {
+                regla: "bluetooth-repetido",
+                gravedad: Gravedad::Baja,
+                quien: Quien::Persona,
+                titulo: "Tienes dos adaptadores Bluetooth y uno está parado".into(),
+                explicacion: format!("Windows solo usa uno a la vez. Funciona {} y {} no arranca (código {c}).", otra.nombre, d.nombre),
+                que_hacer: format!("Si tu Bluetooth va bien, no hagas nada. Para usar {}, desconecta el otro y reinicia.", d.nombre),
+                dispositivo: Some(d.id.clone()),
+                veces: ev.len().max(1),
+                primera,
+                ultima,
+                momentos: momentos(&ev),
+                cambio: None,
+            });
+            continue;
+        }
         v.push(Hallazgo {
             regla: "dispositivo-con-problema",
             gravedad,
@@ -231,14 +262,27 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
     let controladora = |p: &str| ["storahci", "stornvme", "UASPStor", "iaStorAC", "iaStorAVC", "iaStorVD"].iter().any(|x| igual(p, x));
     let mut v = Vec::new();
     let mut anotar = |regla, minimo: usize, gravedad, titulo: &str, explicacion: &str, hacer: &str, ev: Vec<&Evento>| {
-        if ev.len() >= minimo {
+        // Cada disco por separado: sin saber cuál es, el aviso no sirve de nada.
+        let mut por: BTreeMap<Option<u32>, Vec<&Evento>> = BTreeMap::new();
+        for x in ev {
+            por.entry(numero_disco(x)).or_default().push(x);
+        }
+        for (n, ev) in por.into_iter().filter(|(_, ev)| ev.len() >= minimo) {
             let (primera, ultima) = extremos(&ev);
+            let apagon = apagones(e).into_iter().find(|a| ev.iter().any(|x| precede(x, a)));
+            let modelo = n.and_then(|n| e.discos.iter().find(|d| d.numero == n)).map(|d| d.nombre.as_str());
+            let cual = match (n, modelo) {
+                (Some(n), Some(m)) => format!(" Es el disco {n} de Windows. Ahora ese número lo tiene {m}, aunque puede cambiar al reiniciar."),
+                (Some(n), None) => format!(" Es el disco {n} de Windows, que ahora no está conectado."),
+                _ => String::new(),
+            };
+            let detras = apagon.map(|a| format!(" El {} el PC arrancó tras un apagado brusco, minutos después de estos errores.", crate::fecha::escribir(a.momento)));
             v.push(Hallazgo {
                 regla,
-                gravedad,
+                gravedad: if ev.len() >= 100 || detras.is_some() { Gravedad::Alta } else { gravedad },
                 quien: Quien::Persona,
-                titulo: titulo.into(),
-                explicacion: explicacion.into(),
+                titulo: modelo.map_or_else(|| format!("Un disco {titulo}"), |m| format!("{m} {titulo}")),
+                explicacion: format!("{explicacion}{cual}{}", detras.unwrap_or_default()),
                 que_hacer: hacer.into(),
                 dispositivo: None,
                 veces: ev.len(),
@@ -253,8 +297,8 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
         "disco-sectores",
         1,
         Gravedad::Alta,
-        "Un disco tiene sectores defectuosos",
-        "Windows no pudo leer parte de un disco. Suele ser el aviso previo a una avería.",
+        "tiene sectores defectuosos",
+        "Windows no pudo leer parte del disco. Suele ser el aviso previo a una avería.",
         "Haz copia de tus datos hoy. Después revisa la salud del disco.",
         grupo(&[7], &disco),
     );
@@ -262,7 +306,7 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
         "disco-desaparece",
         2,
         Gravedad::Media,
-        "Un disco se desconecta sin avisar",
+        "se desconecta sin avisar",
         "Windows perdió el disco de golpe. Si no lo sacaste tú, suele ser el cable, el puerto o la alimentación.",
         "Cambia el cable y conéctalo directamente al PC. Usa «Quitar hardware con seguridad» al sacarlo.",
         grupo(&[157], &disco),
@@ -273,16 +317,46 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
         "disco-no-responde",
         3,
         Gravedad::Media,
-        "Un disco tarda en responder",
-        "Windows tuvo que repetir operaciones o reiniciar la conexión con el disco. Se nota como parones de unos segundos.",
-        "Revisa el cable y la salud del disco. Si es SSD, busca firmware nuevo en la web del fabricante.",
+        "tarda en responder",
+        "Windows tuvo que repetir operaciones o reiniciar la conexión con el disco. Se nota como parones.",
+        "Haz copia de lo que tengas en él. Después revisa su salud y la conexión: el cable si es externo, el firmware si es SSD.",
         lentos,
     );
     v
 }
 
+/// Número de disco al que se refiere un evento: viene como `\\Device\\Harddisk3\\DR3`.
+fn numero_disco(x: &Evento) -> Option<u32> {
+    x.datos.iter().find_map(|(_, v)| {
+        let v = v.to_ascii_lowercase();
+        let resto = &v[v.find("harddisk")? + "harddisk".len()..];
+        resto.chars().take_while(char::is_ascii_digit).collect::<String>().parse().ok()
+    })
+}
+
+/// Arranques tras un apagado brusco y sin pantallazo azul.
+fn apagones(e: &Equipo) -> Vec<&Evento> {
+    de(e, "Microsoft-Windows-Kernel-Power", &[41]).filter(|x| x.dato("BugcheckCode").is_none_or(|c| c == "0")).collect()
+}
+
+/// `x` ocurrió en la media hora anterior a ese arranque.
+fn precede(x: &Evento, arranque: &Evento) -> bool {
+    (0..=1800).contains(&(arranque.momento - x.momento))
+}
+
 fn pantalla(e: &Equipo) -> Vec<Hallazgo> {
-    let ev: Vec<_> = de(e, "Display", &[4101]).collect();
+    // NVIDIA anota sus reinicios (TDR) por su cuenta, varias líneas por cuelgue, y a menudo sin el 4101.
+    let tdr = |x: &&Evento| x.datos.iter().any(|(_, v)| v.contains("TDR"));
+    let mut todos: Vec<_> = de(e, "Display", &[4101]).chain(de(e, "nvlddmkm", &[13, 14, 153]).filter(tdr)).collect();
+    todos.sort_by_key(|x| x.momento);
+    let mut ev: Vec<&Evento> = Vec::new();
+    let mut anterior = i64::MIN;
+    for x in todos {
+        if x.momento.saturating_sub(anterior) > 60 {
+            ev.push(x);
+        }
+        anterior = x.momento;
+    }
     let (primera, ultima) = extremos(&ev);
     let Some(p) = primera else { return vec![] };
     let grafica = |i: &str| buscar(e, i).is_some_and(|d| igual(&d.clase, "Display"));
@@ -306,6 +380,31 @@ fn pantalla(e: &Equipo) -> Vec<Hallazgo> {
         momentos: momentos(&ev),
         cambio: cambio.map(|c| c.momento),
     }]
+}
+
+/// Errores que anota el driver de NVIDIA sin llegar a reiniciar la gráfica.
+fn errores_nvidia(e: &Equipo) -> Option<Hallazgo> {
+    let ev: Vec<_> = de(e, "nvlddmkm", &[13, 14, 153]).filter(|x| !x.datos.iter().any(|(_, v)| v.contains("TDR"))).collect();
+    if ev.len() < 3 {
+        return None;
+    }
+    let (primera, ultima) = extremos(&ev);
+    // El último dato es el mensaje; el primero, el nombre interno de la pantalla.
+    let texto: String = ev.last().and_then(|x| x.datos.last()).map(|(_, v)| v.chars().take(120).collect()).unwrap_or_default();
+    Some(Hallazgo {
+        regla: "grafica-errores",
+        gravedad: Gravedad::Media,
+        quien: Quien::Persona,
+        titulo: "El driver de NVIDIA anota errores".into(),
+        explicacion: format!("No consta que la pantalla se reiniciara. Lo último que escribió: «{texto}»."),
+        que_hacer: "Si algún juego o programa se cierra solo, prueba otra versión del driver y quita el overclock.".into(),
+        dispositivo: None,
+        veces: ev.len(),
+        primera,
+        ultima,
+        momentos: momentos(&ev),
+        cambio: None,
+    })
 }
 
 fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
@@ -341,16 +440,40 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
             cambio: None,
         });
     }
-    let cortes: Vec<_> = de(e, "Microsoft-Windows-Kernel-Power", &[41]).filter(|x| x.dato("BugcheckCode").is_none_or(|c| c == "0")).collect();
+    let cortes = apagones(e);
     if cortes.len() >= 2 {
         let (primera, ultima) = extremos(&cortes);
+        let boton = cortes.iter().filter(|x| x.dato("PowerButtonTimestamp").is_some_and(|t| t != "0")).count();
+        let disco = cortes.iter().filter(|c| e.eventos.iter().any(|x| igual(&x.proveedor, "disk") && precede(x, c))).count();
+        let grafica = cortes
+            .iter()
+            .filter(|c| de(e, "nvlddmkm", &[13, 14, 153]).chain(de(e, "Display", &[4101])).any(|x| precede(x, c)))
+            .count();
+        let mut pistas = String::new();
+        for (n, t) in [
+            (boton, "consta que se pulsó el botón de encendido"),
+            (disco, "hubo errores de disco justo antes"),
+            (grafica, "hubo errores de la gráfica justo antes"),
+        ] {
+            if n > 0 {
+                pistas += &format!(" En {n} de {} {t}.", cortes.len());
+            }
+        }
+        if pistas.is_empty() {
+            pistas = " No hay errores de disco ni de gráfica justo antes: puede ser la luz, el botón o la fuente.".into();
+        }
         v.push(Hallazgo {
             regla: "apagones",
             gravedad: Gravedad::Media,
             quien: Quien::Persona,
             titulo: "El PC se apaga de golpe".into(),
-            explicacion: "Se apagó sin cerrar Windows y sin pantallazo azul. Puede ser un corte de luz, un apagado con el botón o la fuente de alimentación. No parece cosa de un driver.".into(),
-            que_hacer: "Si no fuiste tú ni la luz, revisa la fuente y la temperatura.".into(),
+            explicacion: format!("Se apagó sin cerrar Windows y sin pantallazo azul.{pistas}"),
+            que_hacer: if disco + grafica > 0 {
+                "Empieza por esos errores. Si sigue pasando, revisa la fuente y la temperatura."
+            } else {
+                "Si no fuiste tú ni la luz, revisa la fuente y la temperatura."
+            }
+            .into(),
             dispositivo: None,
             veces: cortes.len(),
             primera,
@@ -392,10 +515,28 @@ fn bloqueados(e: &Equipo) -> Vec<Hallazgo> {
         .collect()
 }
 
+/// Aplicaciones de Microsoft Store, como `9NBLGGH5R558-Microsoft.Todos`. Fallan si están
+/// abiertas y se reintentan solas: no son drivers.
+fn de_la_tienda(titulo: &str) -> bool {
+    titulo
+        .split_once('-')
+        .is_some_and(|(id, _)| id.len() == 12 && id.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()))
+}
+
+/// Finales que `setupapi.dev.log` marca como fallo sin que nada haya quedado a medias.
+fn sin_importancia(i: &crate::modelo::InstalacionFallida) -> bool {
+    let c = i.codigo.trim_start_matches("0x").trim_start_matches('0');
+    // 0x103: ningún aparato necesitaba ese driver. 2 y 3: se copiaba o quitaba un .inf que ya no estaba.
+    c == "103" || (matches!(c, "2" | "3") && (i.asunto.starts_with("SetupCopyOEMInf") || i.asunto.starts_with("SetupUninstallOEMInf")))
+}
+
 fn actualizaciones(e: &Equipo) -> Vec<Hallazgo> {
     let mut por: BTreeMap<String, Vec<&Evento>> = BTreeMap::new();
     for x in de(e, "Microsoft-Windows-WindowsUpdateClient", &[20]) {
-        por.entry(x.dato("updateTitle").unwrap_or("Actualización sin nombre").into()).or_default().push(x);
+        let titulo = x.dato("updateTitle").unwrap_or("Actualización sin nombre");
+        if !de_la_tienda(titulo) {
+            por.entry(titulo.into()).or_default().push(x);
+        }
     }
     por.into_iter()
         .filter(|(_, v)| v.len() >= 2)
@@ -422,7 +563,7 @@ fn actualizaciones(e: &Equipo) -> Vec<Hallazgo> {
 
 fn instalaciones(e: &Equipo) -> Vec<Hallazgo> {
     let mut por: BTreeMap<&str, Vec<&crate::modelo::InstalacionFallida>> = BTreeMap::new();
-    for i in &e.instalaciones_fallidas {
+    for i in e.instalaciones_fallidas.iter().filter(|i| !sin_importancia(i)) {
         por.entry(&i.asunto).or_default().push(i);
     }
     por.into_iter()
@@ -613,5 +754,87 @@ mod pruebas {
         };
         let h = diagnosticar(&e);
         assert!(h[0].gravedad < h[1].gravedad);
+    }
+    #[test]
+    fn cada_disco_por_separado_y_con_su_nombre() {
+        let d = |n: u32, t| ev("disk", 153, t, &[("", &format!("\\Device\\Harddisk{n}\\DR{n}")), ("", "0x40028"), ("", &n.to_string())]);
+        let mut e = Equipo {
+            eventos: (0..4).map(|i| d(3, T + i)).chain((0..2).map(|i| d(1, T + i))).collect(),
+            discos: vec![crate::modelo::Disco {
+                numero: 3,
+                nombre: "SSD de prueba".into(),
+            }],
+            ..Default::default()
+        };
+        let h = diagnosticar(&e);
+        assert_eq!((h.len(), h[0].veces, h[0].gravedad), (1, 4, Gravedad::Media));
+        assert!(h[0].titulo.contains("SSD de prueba"));
+        e.eventos.push(ev("Microsoft-Windows-Kernel-Power", 41, T + 300, &[("BugcheckCode", "0")]));
+        let h = diagnosticar(&e);
+        assert_eq!(h[0].gravedad, Gravedad::Alta);
+        assert!(h[0].explicacion.contains("apagado brusco"));
+    }
+    #[test]
+    fn el_apagon_señala_lo_que_paso_antes() {
+        let e = Equipo {
+            eventos: vec![
+                ev("disk", 153, T - 200, &[]),
+                ev("Microsoft-Windows-Kernel-Power", 41, T, &[("BugcheckCode", "0"), ("PowerButtonTimestamp", "0")]),
+                ev("Microsoft-Windows-Kernel-Power", 41, T + 9 * DIA, &[("BugcheckCode", "0"), ("PowerButtonTimestamp", "1337")]),
+            ],
+            ..Default::default()
+        };
+        let h = diagnosticar(&e).remove(0);
+        assert!(h.explicacion.contains("En 1 de 2 consta que se pulsó") && h.explicacion.contains("En 1 de 2 hubo errores de disco"));
+        assert!(!h.explicacion.contains("gráfica"));
+    }
+    #[test]
+    fn los_reinicios_de_nvidia_cuentan_una_vez_por_cuelgue() {
+        let n = |t, m| ev("nvlddmkm", 153, t, &[("", "\\Device\\Video3"), ("", m)]);
+        let e = Equipo {
+            eventos: vec![
+                n(T, "Resetting TDR occurred on GPUID:100"),
+                n(T + 2, "Restarting TDR occurred on GPUID:100"),
+                n(T + 900, "Reset TDR occurred on GPUID:100"),
+            ],
+            ..Default::default()
+        };
+        let h = diagnosticar(&e);
+        assert_eq!((h.len(), h[0].regla, h[0].veces), (1, "grafica-se-cuelga", 2));
+        let e = Equipo {
+            eventos: (0..3).map(|i| n(T + i, "Error occurred on GPUID: 100")).collect(),
+            ..Default::default()
+        };
+        assert_eq!(reglas(&e), ["grafica-errores"]);
+    }
+    #[test]
+    fn dos_adaptadores_bluetooth_no_son_una_averia() {
+        let e = |id: &str| Equipo {
+            dispositivos: vec![dis("USB\\MTK", "Bluetooth", Some(31)), dis(id, "Bluetooth", None)],
+            ..Default::default()
+        };
+        assert_eq!(reglas(&e("USB\\CSR")), ["bluetooth-repetido"]);
+        assert_eq!(reglas(&e("BTH\\MS_RFCOMM")), ["dispositivo-con-problema"]);
+    }
+    #[test]
+    fn la_tienda_y_los_finales_sin_importancia_no_avisan() {
+        let t = |t| Equipo {
+            eventos: (0..3).map(|i| ev("Microsoft-Windows-WindowsUpdateClient", 20, T + i, &[("updateTitle", t)])).collect(),
+            ..Default::default()
+        };
+        assert!(diagnosticar(&t("9NBLGGH5R558-Microsoft.Todos")).is_empty());
+        assert_eq!(reglas(&t("MediaTek - Net - 5.7")), ["actualizacion-atascada"]);
+        let i = |a: &str, c: &str| Equipo {
+            instalaciones_fallidas: vec![crate::modelo::InstalacionFallida {
+                asunto: a.into(),
+                cuando: String::new(),
+                codigo: c.into(),
+            }],
+            ..Default::default()
+        };
+        assert!(diagnosticar(&i("Driver Install", "0x00000103")).is_empty());
+        assert!(diagnosticar(&i("SetupCopyOEMInf - x", "0x00000002")).is_empty());
+        assert_eq!(reglas(&i("Device Install", "0x00000002")), ["instalacion-fallida"]);
+        assert_eq!(reglas(&i("Device Install", "0xe0000203")), ["instalacion-fallida"]);
     }
 }

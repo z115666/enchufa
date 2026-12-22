@@ -1,0 +1,2 @@
+M PLUS Rounded 1c, con licencia OFL 1.1 (OFL.txt).
+Cambio frente al original: sin instrucciones de ajuste a píxeles (hinting), que en Windows deformaban la letra.

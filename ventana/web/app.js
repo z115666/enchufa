@@ -166,6 +166,7 @@ async function buscar(callado) {
   try {
     const v = await orden('buscar_version'); V.hay = v.nueva;
     if (v.nueva) { version('Hay una versión nueva, la ' + v.nueva, v.notas.slice(0, 400) || 'Incluye mejoras y correcciones.', 'Actualizar Enchufa'); $('aviso-version').textContent = 'Versión ' + v.nueva + ' disponible'; $('aviso-version').hidden = false; }
+    else if (v.pruebas) version('Versión de pruebas ' + v.actual, 'Aún no se actualiza sola. Cada versión nueva se instala a mano.', '');
     else if (!callado) version('Estás al día con la ' + v.actual, 'No hay ninguna versión más nueva.', 'Buscar otra vez');
   } catch (e) { if (!callado) version('No he podido actualizar', String(e) + '.', 'Reintentar'); }
 }

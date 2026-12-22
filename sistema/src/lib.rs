@@ -1,5 +1,7 @@
 //! Lectura del equipo. Aquí solo hay funciones de consulta: ninguna instala, reinicia ni borra.
 #[cfg(windows)]
+mod discos;
+#[cfg(windows)]
 mod dispositivos;
 #[cfg(windows)]
 mod registros;
@@ -10,6 +12,7 @@ use enchufa_motor::modelo::Equipo;
 pub fn leer(dias: u32) -> Equipo {
     let mut e = Equipo::default();
     dispositivos::leer(&mut e);
+    discos::leer(&mut e);
     registros::leer(&mut e, dias);
     e
 }

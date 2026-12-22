@@ -56,6 +56,8 @@ Cada sprint empieza con un prototipo que apruebas y termina con una versión que
 - [x] Prueba automática en un Windows real en cada subida
 - [ ] Prueba en dos equipos con Windows y ajuste de umbrales con datos reales
 - [x] Fecha y proveedor de cada driver
+- [x] Primer equipo real: cada disco con su nombre, cuelgues de NVIDIA, Bluetooth duplicado y fuera los avisos de Microsoft Store (0.2.1)
+- [ ] Salud de cada disco (SMART), que pide permisos de administrador
 - [ ] Firma de cada driver
 - [x] Mapa de aparatos y concentradores
 - [x] Primera ventana con Tauri: Conexiones, Drivers, Diario y Ajustes

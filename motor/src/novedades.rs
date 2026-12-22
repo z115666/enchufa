@@ -7,7 +7,8 @@ const EXCLUIDAS: &[&str] = &["Firmware", "SCSIAdapter", "HDC", "DiskDrive", "Vol
 
 /// Los títulos acaban en la versión: `MediaTek, Inc. - Net - 5.7.0.5275`.
 fn version(titulo: &str) -> &str {
-    let v = titulo.rsplit(" - ").next().unwrap_or_default().trim();
+    // O entre paréntesis: `SteelSeries ApS SoftwareComponent Driver Update (1.3.3.0)`.
+    let v = titulo.rsplit([' ', '(']).next().unwrap_or_default().trim_end_matches(')');
     if v.contains('.') && v.chars().all(|c| c.is_ascii_digit() || c == '.') {
         v
     } else {
@@ -33,7 +34,9 @@ pub fn a_vista(ns: &[Novedad], ds: &[Dispositivo]) -> Vec<Value> {
         .map(|n| {
             let (d, nueva) = (buscar(n, ds), version(&n.titulo));
             // Windows Update elige por afinidad con el modelo, y a veces ofrece algo más antiguo.
-            let antigua = d.is_some_and(|d| !nueva.is_empty() && !d.version.is_empty() && d.proveedor.eq_ignore_ascii_case(&n.proveedor) && numeros(nueva) <= numeros(&d.version));
+            // Los componentes no traen un identificador comparable: vale el mismo fabricante con la misma versión.
+            let repetida = d.is_none() && !nueva.is_empty() && ds.iter().any(|d| d.version == nueva && d.proveedor.eq_ignore_ascii_case(&n.proveedor));
+            let antigua = repetida || d.is_some_and(|d| !nueva.is_empty() && !d.version.is_empty() && d.proveedor.eq_ignore_ascii_case(&n.proveedor) && numeros(nueva) <= numeros(&d.version));
             json!({
                 "titulo": n.titulo,
                 "nombre": d.map_or(if n.modelo.is_empty() { &n.titulo } else { &n.modelo }, |d| &d.nombre),
@@ -90,5 +93,10 @@ mod pruebas {
             &red(),
         );
         assert_eq!((v[0]["antigua"].as_bool(), v[1]["excluida"].as_bool()), (Some(true), Some(true)));
+    }
+    #[test]
+    fn no_ofrece_la_version_que_ya_tienes() {
+        let caso = |v: &str| a_vista(&[n(&format!("Realtek SoftwareComponent Driver Update ({v})"), "swc\\x", "OtherHardware")], &red())[0]["antigua"].as_bool();
+        assert_eq!((caso("1125.29.50.202"), caso("1125.30.0.0")), (Some(true), Some(false)));
     }
 }

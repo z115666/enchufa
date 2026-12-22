@@ -22,7 +22,9 @@ const quieto = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const QUIEN = { app: 'Podré hacerlo yo', permiso: 'Podré hacerlo con tu permiso', persona: 'Te toca a ti' };
 
 const E = { datos: null, vista: 'usb', usb: null, drv: null, dia: null, ocupado: false, dias: Number(leer('dias')) || 30, onda: {}, nov: { fase: 'no', lista: [], error: '' } };
-const delAparato = id => E.datos.hallazgos.filter(x => x.dispositivo && x.dispositivo.toUpperCase() === id.toUpperCase());
+const suyo = (a, x) => x.dispositivo && [a.id, ...(a.funciones || [])].some(i => i.toUpperCase() === x.dispositivo.toUpperCase());
+const delAparato = a => E.datos.hallazgos.filter(x => suyo(a, x));
+const parado = a => delAparato(a).some(x => x.regla === 'bluetooth-repetido');
 
 const CUERPO = {
   hub: 'M12 12h76a10 10 0 0 1 10 10v20a10 10 0 0 1-10 10H12A10 10 0 0 1 2 42V22a10 10 0 0 1 10-10zM14 45h8M46 45h8M78 45h8',
@@ -34,7 +36,7 @@ const CUERPO = {
 };
 const CARA = { ok: 'M39 28v.1M61 28v.1M44 35q6 6 12 0', wa: 'M39 28v.1M61 28v.1M44 38q6-5 12 0', er: 'M36 24l6 6m0-6l-6 6M58 24l6 6m0-6l-6 6M44 40h12' };
 const forma = a => a.concentrador ? 'hub' : ({ diskdrive: 'disco', camera: 'camara', image: 'camara', keyboard: 'teclado', mouse: 'raton' })[a.clase.toLowerCase()] || (/disk|ssd|disco|storage|almacen/i.test(a.nombre) ? 'disco' : /cam|webcam|cámara/i.test(a.nombre) ? 'camara' : /keyboard|teclado/i.test(a.nombre) ? 'teclado' : /mouse|rat[oó]n/i.test(a.nombre) ? 'raton' : 'caja');
-const estado = a => { const x = delAparato(a.id); return x.some(y => y.regla === 'dispositivo-con-problema') ? 'er' : x.length ? 'wa' : 'ok'; };
+const estado = a => { const x = delAparato(a); return parado(a) ? 'ok' : x.some(y => y.regla === 'dispositivo-con-problema') ? 'er' : x.length ? 'wa' : 'ok'; };
 
 function colocar() {
   const s = $('stage'), estrecho = innerWidth <= 820, todos = E.datos ? E.datos.usb : [];
@@ -85,7 +87,7 @@ function pintarUsb() {
     n.est = c.estrecho; const k = estado(n.a), d = trazo(n, c.estrecho);
     n.p1 = h('path', { d }); n.p1.style.stroke = `var(--c-${k})`; n.p2 = h('path', { d, class: 'pulso' }); if (k === 'er') n.p2.style.display = 'none'; cab.append(n.p1, n.p2);
     const svg = h('svg', { width: 100, height: 64, viewBox: '0 0 100 64', fill: 'none', stroke: 'currentColor', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, h('path', { d: CUERPO[forma(n.a)], fill: 'var(--dev)', 'stroke-width': 3 }), h('path', { d: CARA[k], 'stroke-width': 5 }));
-    const b = h('button', { class: n.a.concentrador ? 'dev hub' : 'dev', 'aria-pressed': String(n.a.id === E.usb), x$: n.x + 'px', y$: n.y + 'px', click: () => { E.usb = n.a.id; pintarUsb(); mover(n.a.id, 7); } }, svg, h('span', {}, h('strong', {}, n.a.nombre), h('span', { class: { ok: 'mut', wa: 'or', er: 're' }[k] }, { ok: 'Bien', wa: 'Falla a ratos', er: 'No funciona' }[k])));
+    const b = h('button', { class: n.a.concentrador ? 'dev hub' : 'dev', 'aria-pressed': String(n.a.id === E.usb), x$: n.x + 'px', y$: n.y + 'px', click: () => { E.usb = n.a.id; pintarUsb(); mover(n.a.id, 7); } }, svg, h('span', {}, h('strong', {}, n.a.nombre), h('span', { class: { ok: 'mut', wa: 'or', er: 're' }[k] }, parado(n.a) ? 'Sin usar' : { ok: 'Bien', wa: 'Falla a ratos', er: 'No funciona' }[k])));
     b.addEventListener('mouseenter', () => mover(n.a.id, 3)); l.append(b);
   });
   const g = h('g', { transform: c.estrecho ? 'rotate(-90 50 50)' : 'rotate(0)' }, h('rect', { x: 34, y: 2, width: 32, height: 30, rx: 3, fill: '#dfe4e1', stroke: '#1d1f1e', 'stroke-width': 3 }), h('path', { d: 'M43 12v6M57 12v6', stroke: '#1d1f1e', 'stroke-width': 5 }), h('rect', { x: 19, y: 26, width: 62, height: 70, rx: 21, fill: '#0f5fe0', stroke: '#1d1f1e', 'stroke-width': 3 }));
@@ -101,7 +103,7 @@ const explica = x => h('div', {}, h('h3', {}, x.titulo), h('p', {}, conFechas(x.
 function detalleUsb() {
   const c = $('detalle-usb'), a = E.datos && E.datos.usb.find(x => x.id === E.usb);
   if (!a) { c.replaceChildren(h('h2', {}, E.ocupado ? 'Un momento' : 'Sin aparatos USB'), h('p', {}, E.ocupado ? 'Leo tus dispositivos y los registros de Windows. No cambio nada.' : 'Windows no ve nada conectado por USB.')); return; }
-  const x = delAparato(a.id), p = E.datos.usb.find(y => y.id === a.padre);
+  const x = delAparato(a), p = E.datos.usb.find(y => y.id === a.padre);
   c.replaceChildren(h('h2', {}, a.nombre), ...(x.length ? x.map(explica) : [h('p', {}, `Responde bien y no he visto fallos en los últimos ${E.datos.dias} días.`)]), datos(['Conectado a', p ? p.nombre : 'El propio PC'], ['Windows dice', a.problema ? 'Código ' + a.problema : 'Funciona']), h('p', { class: 'mut' }, 'La velocidad y la corriente llegan en la próxima versión.'));
 }
 function pintarDrivers() {
@@ -140,7 +142,7 @@ function pintarDiario() {
   $('detalle-dia').replaceChildren(h('h2', {}, x.titulo), h('p', {}, conFechas(x.explicacion)), h('div', {}, h('h3', {}, QUIEN[x.quien]), h('p', {}, x.que_hacer)), u.length ? h('div', {}, h('h3', {}, x.veces === 1 ? 'Una vez' : x.veces + ' veces' + (x.veces > u.length ? ', las últimas:' : '')), h('ul', {}, ...u.map(t => h('li', { class: 'mut' }, fecha(t))))) : h('p', { class: 'mut' }, 'Ocurre ahora mismo; Windows no guarda desde cuándo.'), h('p', { class: 'mut' }, 'Esta versión explica, pero todavía no arregla nada.'));
 }
 function titular() {
-  const D = E.datos, mal = D.usb.filter(a => estado(a) !== 'ok').length, resto = D.hallazgos.filter(x => !x.dispositivo || !D.usb.some(a => a.id.toUpperCase() === x.dispositivo.toUpperCase())).length;
+  const D = E.datos, mal = D.usb.filter(a => estado(a) !== 'ok').length, resto = D.hallazgos.filter(x => !x.dispositivo || !D.usb.some(a => suyo(a, x))).length;
   const a = mal ? (mal === 1 ? 'Un aparato USB da problemas' : cuantos(mal) + ' aparatos USB dan problemas') : '', b = resto ? (resto === 1 ? 'hay otra cosa que mirar en el Diario' : 'hay ' + cuantos(resto).toLowerCase() + ' cosas que mirar en el Diario') : '';
   $('titular').textContent = a && b ? a + ' y ' + b : a || (b ? 'Los USB van bien, pero ' + b.replace('otra', 'una') : D.incompleto ? 'No he visto fallos, pero no he podido leerlo todo' : 'Todo enchufado y sin fallos');
 }

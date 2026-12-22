@@ -687,7 +687,7 @@ checksum = "4ef6b89e5b37196644d8796de5268852ff179b44e96276cf4290264843743bb7"
 
 [[package]]
 name = "enchufa"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "enchufa-motor",
  "enchufa-sistema",
@@ -700,7 +700,7 @@ dependencies = [
 
 [[package]]
 name = "enchufa-cli"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "enchufa-motor",
  "enchufa-sistema",
@@ -709,7 +709,7 @@ dependencies = [
 
 [[package]]
 name = "enchufa-motor"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "quick-xml",
  "serde",
@@ -718,7 +718,7 @@ dependencies = [
 
 [[package]]
 name = "enchufa-sistema"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "enchufa-motor",
  "windows",

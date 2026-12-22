@@ -12,6 +12,8 @@ pub struct Aparato {
     pub padre: Option<String>,
     pub concentrador: bool,
     pub problema: Option<u32>,
+    /// Partes de un aparato múltiple: un fallo en una de ellas es un fallo del aparato.
+    pub funciones: Vec<String>,
 }
 
 /// Un aparato es lo que se enchufa: ni el concentrador interno ni cada función de un aparato múltiple.
@@ -49,6 +51,7 @@ pub fn arbol(dispositivos: &[Dispositivo]) -> Vec<Aparato> {
             let minusculas = d.nombre.to_lowercase();
             let concentrador = hijos.get(&k).is_some_and(|h| h.iter().any(|x| es_aparato(&clave(&x.id))))
                 || (d.clase.eq_ignore_ascii_case("USB") && (minusculas.contains("hub") || minusculas.contains("concentrador")));
+            let funciones: Vec<_> = hijos.get(&k).into_iter().flatten().filter(|h| clave(&h.id).contains("&MI_")).collect();
             let cara = if concentrador { d } else { mas_reconocible(d, &hijos) };
             Aparato {
                 nombre: cara.nombre.clone(),
@@ -56,7 +59,8 @@ pub fn arbol(dispositivos: &[Dispositivo]) -> Vec<Aparato> {
                 clase: cara.clase.clone(),
                 padre: aparatos.get(&clave(&d.padre)).map(|p| p.id.clone()),
                 concentrador,
-                problema: d.problema,
+                problema: funciones.iter().fold(d.problema, |p, f| p.or(f.problema)),
+                funciones: funciones.iter().map(|f| f.id.clone()).collect(),
             }
         })
         .collect();
@@ -66,6 +70,10 @@ pub fn arbol(dispositivos: &[Dispositivo]) -> Vec<Aparato> {
 
 /// «Dispositivo compuesto USB» no dice nada: se usa el nombre de la función más reconocible.
 fn mas_reconocible<'a>(d: &'a Dispositivo, hijos: &HashMap<String, Vec<&'a Dispositivo>>) -> &'a Dispositivo {
+    // Una radio Bluetooth ya se llama como es; sus hijos son servicios y aparatos emparejados.
+    if d.clase.eq_ignore_ascii_case("BLUETOOTH") {
+        return d;
+    }
     let rango = |x: &Dispositivo| CLASES.iter().position(|c| x.clase.eq_ignore_ascii_case(c));
     let (mut mejor, mut cola, mut vistos) = (rango(d).map(|r| (r, d)), vec![d], 0);
     while let Some(x) = cola.pop() {
@@ -117,5 +125,17 @@ mod pruebas {
     #[test]
     fn un_ciclo_no_lo_cuelga() {
         assert_eq!(arbol(&[d("USB\\A", "USB\\B", "USB", "a"), d("USB\\B", "USB\\A", "USB", "b")]).len(), 2);
+    }
+    #[test]
+    fn el_fallo_de_una_funcion_es_del_aparato() {
+        let mut bt = d("USB\\VID_1&MI_00\\6", "USB\\VID_1\\C", "Bluetooth", "Radio");
+        bt.problema = Some(31);
+        let v = arbol(&[d("USB\\VID_1\\C", "PCI", "USB", "Dispositivo compuesto USB"), bt]);
+        assert_eq!((v[0].problema, v[0].funciones.len()), (Some(31), 1));
+    }
+    #[test]
+    fn una_radio_bluetooth_conserva_su_nombre() {
+        let v = arbol(&[d("USB\\VID_1\\C", "PCI", "Bluetooth", "Radio"), d("BTH\\PAN", "USB\\VID_1\\C", "Net", "Red personal")]);
+        assert_eq!(v[0].nombre, "Radio");
     }
 }

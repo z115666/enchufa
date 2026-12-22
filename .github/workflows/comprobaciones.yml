@@ -61,6 +61,24 @@ jobs:
           [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
           $b.Save("$pwd/ventana.png")
           Stop-Process $p
+      - name: La ventana no está en blanco
+        shell: bash
+        run: |
+          pip install --quiet pillow==12.0.0
+          python - <<'FIN'
+          from PIL import Image
+          import sys
+          i = Image.open("ventana.png").convert("RGB")
+          px = i.tobytes(); total = i.width * i.height
+          cuenta = {}
+          for n in range(0, len(px), 3):
+              c = px[n:n + 3]; cuenta[c] = cuenta.get(c, 0) + 1
+          def hay(*rgb): return cuenta.get(bytes(rgb), 0)
+          azul, claro, oscuro = hay(15, 95, 224), hay(195, 201, 197), hay(75, 82, 78)
+          print(f"{i.width}x{i.height}. Azul: {azul}. Chapa clara: {claro}. Chapa oscura: {oscuro}. Total: {total}")
+          if azul < 1000 or max(claro, oscuro) < 10000:
+              sys.exit("No veo la interfaz: el azul de Pincho o la chapa de los puertos no están")
+          FIN
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: enchufa-windows

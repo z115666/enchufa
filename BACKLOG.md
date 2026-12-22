@@ -53,10 +53,13 @@ Cada sprint empieza con un prototipo que apruebas y termina con una versión que
 - [x] Informe en JSON y HTML, sin números de serie
 - [x] Prototipo del Diario
 - [ ] Aprobar el Diario
+- [x] Prueba automática en un Windows real en cada subida
 - [ ] Prueba en dos equipos con Windows y ajuste de umbrales con datos reales
 - [ ] Fecha y firma de cada driver
 - [ ] Mapa de puertos y concentradores
 - [ ] Primera ventana con Tauri
+- [ ] Botón «Actualizar Enchufa»: busca la última versión en las Releases del repositorio, la descarga, comprueba la firma y reinicia
+- [ ] Actualización automática al cerrar, que se puede apagar
 
 Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el Administrador de dispositivos en dos equipos.
 
@@ -123,7 +126,8 @@ Que un fallo empiece después de cambiar un driver es un indicio, no una prueba.
 | Reparar en bucle | Límite de intentos y parada al primer éxito |
 | Evento falsificado para provocar una acción | Un evento nunca basta: se confirma el estado real del dispositivo antes de actuar |
 | Equipo que no arranca | Punto de restauración, copia, instalación de uno en uno y exclusión del firmware |
-| Suplantación de la actualización de la app | Paquetes firmados y clave fuera del repositorio |
+| Suplantación de la actualización de la app | Paquete firmado, con la clave pública dentro de la app y la privada solo en los secretos de GitHub. Sin firma válida no se instala |
+| Volver a una versión antigua con fallos | La app solo acepta versiones más nuevas. Volver atrás es una acción tuya, con el instalador guardado |
 | Privacidad | Sin telemetría. El inventario no sale del equipo, salvo lo que Windows Update necesita |
 
 ## Terminado significa

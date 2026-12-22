@@ -53,12 +53,26 @@ fn de<'a>(e: &'a Equipo, proveedor: &'a str, ids: &'a [u32]) -> impl Iterator<It
     e.eventos.iter().filter(move |x| igual(&x.proveedor, proveedor) && ids.contains(&x.id))
 }
 
+/// Dispositivos que crea el propio software, como adaptadores de red virtuales. Se
+/// reinician en su uso normal, así que un arranque fallido suelto no significa nada.
+fn virtual_(id: &str) -> bool {
+    let id = id.to_ascii_uppercase();
+    id.starts_with("ROOT\\") || id.starts_with("SWD\\")
+}
+
 /// Cambio de driver ocurrido poco antes del primer fallo, si antes de él no había fallos.
 fn cambio_previo(e: &Equipo, es: impl Fn(&str) -> bool, primera: i64) -> Option<&Evento> {
     // Solo cuenta si el registro empieza antes del cambio: si no, no se puede saber qué había.
     de(e, PNP, &[400])
         .filter(|x| x.dispositivo().is_some_and(&es))
         .filter(|x| x.dato("DeviceUpdated").is_some_and(|v| igual(v, "true") || v == "1"))
+        .filter(|x| {
+            // Reconfigurar con la misma versión no es un cambio de driver.
+            let anterior = de(e, PNP, &[400])
+                .filter(|y| y.momento < x.momento && y.dispositivo().zip(x.dispositivo()).is_some_and(|(a, b)| igual(a, b)))
+                .max_by_key(|y| y.momento);
+            anterior.is_none_or(|y| y.dato("DriverVersion") != x.dato("DriverVersion"))
+        })
         .filter(|x| x.momento <= primera && primera - x.momento <= VENTANA_CAMBIO)
         .max_by_key(|x| x.momento)
 }
@@ -132,7 +146,7 @@ fn fallan_a_ratos(e: &Equipo) -> Vec<Hallazgo> {
         }
     }
     por.into_iter()
-        .filter(|(id, v)| v.len() >= 2 && buscar(e, id).is_none_or(|d| d.problema.and_then(codigo).is_none()))
+        .filter(|(id, v)| v.len() >= 2 && !virtual_(id) && buscar(e, id).is_none_or(|d| d.problema.and_then(codigo).is_none()))
         .map(|(id, v)| {
             let (primera, ultima) = extremos(&v);
             let usb = id.starts_with("USB");
@@ -464,6 +478,30 @@ mod pruebas {
         };
         assert!(diagnosticar(&f(1)).is_empty());
         assert_eq!(reglas(&f(2)), ["falla-a-ratos"]);
+    }
+    #[test]
+    fn un_adaptador_virtual_que_se_reinicia_no_es_un_fallo() {
+        let e = |id: &str| Equipo {
+            eventos: (0..9).map(|i| ev(PNP, 411, T + i, &[("DeviceInstanceId", id)])).collect(),
+            ..Default::default()
+        };
+        assert!(diagnosticar(&e("ROOT\\VMS_VSMP\\0000")).is_empty());
+        assert!(diagnosticar(&e("SWD\\X\\1")).is_empty());
+        assert_eq!(reglas(&e("PCI\\X\\1")), ["falla-a-ratos"]);
+    }
+    #[test]
+    fn reconfigurar_con_la_misma_version_no_es_un_cambio() {
+        let caso = |antes: &str| {
+            let c = |t, v| ev(PNP, 400, t, &[("DeviceInstanceId", "PCI\\GPU"), ("DriverVersion", v), ("DeviceUpdated", "true")]);
+            let e = Equipo {
+                dispositivos: vec![dis("PCI\\GPU", "Display", None)],
+                eventos: vec![c(T - 3 * DIA, antes), c(T - DIA, "9.9"), ev("Display", 4101, T, &[])],
+                ..Default::default()
+            };
+            diagnosticar(&e).remove(0).explicacion
+        };
+        assert!(caso("9.8").contains(&crate::fecha::escribir(T - DIA)));
+        assert!(!caso("9.9").contains(&crate::fecha::escribir(T - DIA)));
     }
     #[test]
     fn no_repite_el_mismo_dispositivo_en_dos_reglas() {

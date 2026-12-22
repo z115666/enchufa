@@ -7,7 +7,7 @@ Enchufa usa estos componentes al compilarse. Donde hay varias licencias a elegir
 | itoa | 1.0.19 | MIT OR Apache-2.0 |
 | memchr | 2.8.4 | Unlicense OR MIT |
 | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 |
-| quick-xml | 0.38.4 | MIT |
+| quick-xml | 0.42.0 | MIT |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | serde | 1.0.230 | MIT OR Apache-2.0 |
 | serde_core | 1.0.230 | MIT OR Apache-2.0 |
@@ -15,9 +15,8 @@ Enchufa usa estos componentes al compilarse. Donde hay varias licencias a elegir
 | serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | syn | 3.0.10 | MIT OR Apache-2.0 |
 | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
-| windows-sys | 0.59.0 | MIT OR Apache-2.0 |
-| windows-targets | 0.52.6 | MIT OR Apache-2.0 |
-| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 |
+| windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | zmij | 1.0.23 | MIT |
 
 ## itoa, proc-macro2, quote, serde, serde_core, serde_derive, serde_json, syn, unicode-ident, zmij
@@ -183,7 +182,7 @@ dealings in these Data Files or Software without prior written
 authorization of the copyright holder.
 ```
 
-## windows-sys, windows-targets, windows_x86_64_msvc
+## windows-link, windows-sys
 
 ```text
 MIT License

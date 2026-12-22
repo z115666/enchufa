@@ -1,5 +1,8 @@
 use enchufa_motor::modelo::{Dispositivo, Equipo, Fuente};
-use windows_sys::Win32::Devices::{DeviceAndDriverInstallation::*, Properties::*};
+use windows_sys::Win32::{
+    Devices::{DeviceAndDriverInstallation::*, Properties::*},
+    Foundation::DEVPROPKEY,
+};
 
 const DN_HAS_PROBLEM: u32 = 0x400;
 

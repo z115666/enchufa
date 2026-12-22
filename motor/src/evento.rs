@@ -1,6 +1,6 @@
 //! Lectura del XML que devuelve el Visor de eventos.
 use crate::{fecha, modelo::Evento};
-use quick_xml::{events::Event, Reader};
+use quick_xml::{events::Event, Reader, XmlVersion};
 
 /// Convierte el XML de un evento. `None` si está mal formado o le falta lo esencial.
 pub fn leer(canal: &str, xml: &str) -> Option<Evento> {
@@ -11,37 +11,43 @@ pub fn leer(canal: &str, xml: &str) -> Option<Evento> {
     };
     let (mut actual, mut nombre, mut texto) = (String::new(), String::new(), String::new());
     let (mut en_datos, mut con_id, mut con_fecha) = (false, false, false);
-    let atributo = |e: &quick_xml::events::BytesStart, clave: &[u8]| e.attributes().flatten().find(|a| a.key.as_ref() == clave).and_then(|a| a.unescape_value().ok()).map(|v| v.into_owned());
+    let atributo = |e: &quick_xml::events::BytesStart, clave: &str| {
+        e.attributes()
+            .flatten()
+            .find(|a| a.key.as_ref() == clave)
+            .and_then(|a| a.normalized_value(XmlVersion::Implicit1_0).ok())
+            .map(|v| v.into_owned())
+    };
     loop {
         match lector.read_event().ok()? {
             Event::Start(e) => {
-                actual = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                actual = e.local_name().as_ref().to_string();
                 texto.clear();
                 match actual.as_str() {
-                    "Provider" => ev.proveedor = atributo(&e, b"Name").unwrap_or_default(),
+                    "Provider" => ev.proveedor = atributo(&e, "Name").unwrap_or_default(),
                     "EventData" | "UserData" => en_datos = true,
-                    "Data" => nombre = atributo(&e, b"Name").unwrap_or_default(),
+                    "Data" => nombre = atributo(&e, "Name").unwrap_or_default(),
                     _ => nombre = actual.clone(),
                 }
             }
             Event::Empty(e) => match e.local_name().as_ref() {
-                b"Provider" => ev.proveedor = atributo(&e, b"Name").unwrap_or_default(),
-                b"TimeCreated" => {
-                    ev.momento = fecha::leer(&atributo(&e, b"SystemTime")?)?;
+                "Provider" => ev.proveedor = atributo(&e, "Name").unwrap_or_default(),
+                "TimeCreated" => {
+                    ev.momento = fecha::leer(&atributo(&e, "SystemTime")?)?;
                     con_fecha = true;
                 }
                 _ => {}
             },
-            Event::Text(t) => texto.push_str(&t.decode().ok()?),
+            Event::Text(t) => texto.push_str(&t),
             Event::GeneralRef(r) => {
                 if let Some(c) = r.resolve_char_ref().ok()? {
                     texto.push(c);
                 } else {
-                    texto.push_str(quick_xml::escape::resolve_predefined_entity(&r.decode().ok()?)?);
+                    texto.push_str(quick_xml::escape::resolve_predefined_entity(&r)?);
                 }
             }
             Event::End(e) => {
-                let fin = String::from_utf8_lossy(e.local_name().as_ref()).into_owned();
+                let fin = e.local_name().as_ref().to_string();
                 if fin == "EventID" {
                     ev.id = texto.trim().parse().ok()?;
                     con_id = true;

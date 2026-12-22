@@ -49,6 +49,13 @@ fn extremos(v: &[&Evento]) -> (Option<i64>, Option<i64>) {
     (v.iter().map(|x| x.momento).min(), v.iter().map(|x| x.momento).max())
 }
 
+/// Fechas de cada fallo para dibujar la cronología. Con 200 sobra.
+fn momentos(v: &[&Evento]) -> Vec<i64> {
+    let mut m: Vec<i64> = v.iter().map(|x| x.momento).collect();
+    m.sort_unstable();
+    m.split_off(m.len().saturating_sub(200))
+}
+
 fn de<'a>(e: &'a Equipo, proveedor: &'a str, ids: &'a [u32]) -> impl Iterator<Item = &'a Evento> {
     e.eventos.iter().filter(move |x| igual(&x.proveedor, proveedor) && ids.contains(&x.id))
 }
@@ -133,6 +140,8 @@ fn con_problema(e: &Equipo) -> Vec<Hallazgo> {
             veces: ev.len().max(1),
             primera,
             ultima,
+            momentos: momentos(&ev),
+            cambio: cambio.map(|c| c.momento),
         });
     }
     v
@@ -175,6 +184,8 @@ fn fallan_a_ratos(e: &Equipo) -> Vec<Hallazgo> {
                 veces: v.len(),
                 primera,
                 ultima,
+                momentos: momentos(&v),
+                cambio: cambio.map(|c| c.momento),
             }
         })
         .collect()
@@ -207,6 +218,8 @@ fn no_carga(e: &Equipo) -> Vec<Hallazgo> {
                 veces: v.len(),
                 primera,
                 ultima,
+                momentos: momentos(&v),
+                cambio: None,
             }
         })
         .collect()
@@ -231,6 +244,8 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
                 veces: ev.len(),
                 primera,
                 ultima,
+                momentos: momentos(&ev),
+                cambio: None,
             });
         }
     };
@@ -288,6 +303,8 @@ fn pantalla(e: &Equipo) -> Vec<Hallazgo> {
         veces: ev.len(),
         primera,
         ultima,
+        momentos: momentos(&ev),
+        cambio: cambio.map(|c| c.momento),
     }]
 }
 
@@ -320,6 +337,8 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
             veces: azul.len(),
             primera,
             ultima,
+            momentos: momentos(&azul),
+            cambio: None,
         });
     }
     let cortes: Vec<_> = de(e, "Microsoft-Windows-Kernel-Power", &[41]).filter(|x| x.dato("BugcheckCode").is_none_or(|c| c == "0")).collect();
@@ -336,6 +355,8 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
             veces: cortes.len(),
             primera,
             ultima,
+            momentos: momentos(&cortes),
+            cambio: None,
         });
     }
     v
@@ -364,6 +385,8 @@ fn bloqueados(e: &Equipo) -> Vec<Hallazgo> {
                 veces: v.len(),
                 primera,
                 ultima,
+                momentos: momentos(&v),
+                cambio: None,
             }
         })
         .collect()
@@ -390,6 +413,8 @@ fn actualizaciones(e: &Equipo) -> Vec<Hallazgo> {
                 veces: v.len(),
                 primera,
                 ultima,
+                momentos: momentos(&v),
+                cambio: None,
             }
         })
         .collect()
@@ -414,6 +439,8 @@ fn instalaciones(e: &Equipo) -> Vec<Hallazgo> {
                 veces: v.len(),
                 primera: None,
                 ultima: None,
+                momentos: vec![],
+                cambio: None,
             })
         })
         .collect()

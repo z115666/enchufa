@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-instalar-version"
+description = "Enables the instalar_version command without any pre-configured scope."
+commands.allow = ["instalar_version"]
+
+[[permission]]
+identifier = "deny-instalar-version"
+description = "Denies the instalar_version command without any pre-configured scope."
+commands.deny = ["instalar_version"]

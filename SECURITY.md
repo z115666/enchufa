@@ -1,16 +1,19 @@
 # Seguridad / Security
 
-## Qué puede hacer la versión 0.1
+## Qué puede hacer la versión 0.2
 
-- Consulta dispositivos con `cfgmgr32` y eventos con `wevtapi`. Solo importa funciones de lectura.
-- Escribe dos ficheros de informe en la carpeta que elijas. Si ya existen, los sustituye.
-- No se conecta a la red, no pide permisos de administrador y no lanza otros programas.
+- Consulta dispositivos con `cfgmgr32` y eventos con `wevtapi`. De esas bibliotecas solo importa funciones de lectura, y la integración continua lo comprueba en cada subida.
+- No pide permisos de administrador.
+- La ventana se conecta a GitHub al abrirse para ver si hay una versión nueva. No envía datos de tu equipo. La línea de comandos no usa la red.
+- Escribe un informe solo cuando lo pides.
 
-Para comprobarlo en el ejecutable: `dumpbin /imports enchufa.exe`.
+## Actualizaciones
+
+La app solo instala paquetes firmados con la clave cuya parte pública lleva dentro, y solo si la versión es más nueva. Una compilación sin clave no puede actualizarse.
 
 ## Datos
 
-El informe oculta los números de serie salvo con `--completo`. El contenido de los eventos se trata como no fiable: se escapa en el HTML, y la página bloquea los scripts.
+El informe oculta los números de serie, salvo con `--completo` en la línea de comandos. Los nombres de dispositivos y los eventos se tratan como no fiables: se muestran como texto, y la interfaz solo ejecuta su propio código.
 
 ## Avisar de un fallo
 
@@ -18,4 +21,4 @@ Usa «Report a vulnerability» en la pestaña Security del repositorio. No abras
 
 ## English
 
-Version 0.1 is read-only, offline and unprivileged. Please report vulnerabilities privately through the repository's Security tab.
+Version 0.2 is read-only and unprivileged. The window contacts GitHub only to check for updates; the command line is offline. Updates must be signed. Please report vulnerabilities privately through the repository's Security tab.

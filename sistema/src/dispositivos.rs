@@ -28,6 +28,15 @@ fn propiedad(nodo: u32, clave: &DEVPROPKEY) -> String {
     }
 }
 
+/// Fecha del driver en segundos desde 1970.
+fn fecha(nodo: u32) -> Option<i64> {
+    let (mut tipo, mut bytes, mut t) = (0u32, 8u32, 0u64);
+    // SAFETY: una FILETIME ocupa los 8 bytes de `t`, que es el tamaño que se declara.
+    let r = unsafe { CM_Get_DevNode_PropertyW(nodo, &DEVPKEY_Device_DriverDate, &mut tipo, (&raw mut t).cast(), &mut bytes, 0) };
+    // FILETIME cuenta centenas de nanosegundos desde 1601.
+    (r == CR_SUCCESS && tipo == DEVPROP_TYPE_FILETIME && t > 0).then(|| (t / 10_000_000) as i64 - 11_644_473_600)
+}
+
 fn lista() -> Result<Vec<Vec<u16>>, u32> {
     // La lista puede crecer entre las dos llamadas: se reintenta unas pocas veces.
     for _ in 0..5 {
@@ -80,6 +89,8 @@ pub fn leer(e: &mut Equipo) {
             padre: p(&DEVPKEY_Device_Parent),
             version: p(&DEVPKEY_Device_DriverVersion),
             inf: p(&DEVPKEY_Device_DriverInfPath),
+            proveedor: p(&DEVPKEY_Device_DriverProvider),
+            fecha_driver: fecha(nodo),
             problema: (r == CR_SUCCESS && estado & DN_HAS_PROBLEM != 0).then_some(problema),
         });
     }

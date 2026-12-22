@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-guardar-informe"
+description = "Enables the guardar_informe command without any pre-configured scope."
+commands.allow = ["guardar_informe"]
+
+[[permission]]
+identifier = "deny-guardar-informe"
+description = "Denies the guardar_informe command without any pre-configured scope."
+commands.deny = ["guardar_informe"]

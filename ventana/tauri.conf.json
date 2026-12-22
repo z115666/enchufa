@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Enchufa",
+  "identifier": "com.z115666.enchufa",
+  "build": { "frontendDist": "web" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "label": "main", "title": "Enchufa", "width": 1180, "height": 780, "minWidth": 380, "minHeight": 560 }],
+    "security": {
+      "csp": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "freezePrototype": true
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "z115666",
+    "copyright": "Copyright (c) 2026 z115666",
+    "licenseFile": "../LICENSE",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": { "../TERCEROS.md": "TERCEROS.md" },
+    "windows": { "nsis": { "installMode": "currentUser", "languages": ["Spanish", "English"], "installerIcon": "icons/icon.ico" } }
+  },
+  "plugins": { "updater": { "pubkey": "", "endpoints": [], "windows": { "installMode": "passive" } } }
+}

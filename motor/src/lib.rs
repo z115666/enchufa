@@ -6,3 +6,5 @@ pub mod informe;
 pub mod modelo;
 pub mod reglas;
 pub mod setupapi;
+pub mod usb;
+pub mod vista;

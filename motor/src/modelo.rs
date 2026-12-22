@@ -9,6 +9,9 @@ pub struct Dispositivo {
     pub padre: String,
     pub version: String,
     pub inf: String,
+    pub proveedor: String,
+    /// Fecha del driver, en segundos desde 1970.
+    pub fecha_driver: Option<i64>,
     /// Código de problema del Administrador de dispositivos. `None` si funciona.
     pub problema: Option<u32>,
 }
@@ -90,4 +93,8 @@ pub struct Hallazgo {
     pub veces: usize,
     pub primera: Option<i64>,
     pub ultima: Option<i64>,
+    /// Fecha de cada fallo, de más antiguo a más reciente.
+    pub momentos: Vec<i64>,
+    /// Cuándo cambió el driver al que se atribuye el fallo.
+    pub cambio: Option<i64>,
 }

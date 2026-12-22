@@ -13,7 +13,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -22,11 +22,11 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - run: python herramientas/terceros.py --comprobar
-      - run: cargo build --release --locked
+      - run: cargo build --release --locked -p enchufa-cli
       - name: Lee un Windows de verdad
         shell: pwsh
         run: |
-          ./target/release/enchufa.exe --dias 365
+          ./target/release/enchufa-cli.exe --dias 365
           if ($LASTEXITCODE -ne 0) { throw "Ha terminado con error $LASTEXITCODE" }
           $i = Get-Content enchufa-informe.json -Raw -Encoding utf8 | ConvertFrom-Json
           $i.fuentes | Format-Table nombre, leidos, aviso -AutoSize | Out-String -Width 200
@@ -37,7 +37,7 @@ jobs:
         run: |
           python - <<'FIN'
           import re, sys
-          b = open("target/release/enchufa.exe", "rb").read()
+          b = open("target/release/enchufa-cli.exe", "rb").read()
           nombres = {m.decode() for m in re.findall(rb"(?:CM_|Evt|SetupDi|Reg|Internet|WinHttp|WSA)[A-Z][A-Za-z_]{3,40}", b)}
           permitidas = {"CM_Get_DevNode_PropertyW", "CM_Get_DevNode_Status", "CM_Get_Device_ID_ListW", "CM_Get_Device_ID_List_SizeW", "CM_Locate_DevNodeW", "EvtClose", "EvtNext", "EvtQuery", "EvtRender"}
           usadas = {n for n in nombres if n.startswith(("CM_", "Evt", "SetupDi"))}
@@ -45,20 +45,42 @@ jobs:
           if usadas - permitidas or permitidas - usadas:
               sys.exit(f"De más: {usadas - permitidas}. De menos: {permitidas - usadas}")
           FIN
+      - name: Crea el instalador
+        shell: bash
+        run: npx --yes @tauri-apps/cli@2.13.1 build --ci -- --locked
+        working-directory: ventana
+      - name: Abre la ventana y hace una foto
+        shell: pwsh
+        run: |
+          $p = Start-Process target/release/enchufa.exe -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "La ventana se ha cerrado sola con error $($p.ExitCode)" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $r = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+          [System.Drawing.Graphics]::FromImage($b).CopyFromScreen(0, 0, 0, 0, $b.Size)
+          $b.Save("$pwd/ventana.png")
+          Stop-Process $p
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: enchufa-windows
           path: |
-            target/release/enchufa.exe
+            target/release/bundle/nsis/*-setup.exe
+            target/release/enchufa-cli.exe
             LICENSE
             TERCEROS.md
           retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: foto
+          path: ventana.png
+          retention-days: 14
   dependencias:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: cargo install cargo-audit --locked
-      - run: cargo audit --deny warnings
+      - run: cargo install cargo-deny --locked
+      - run: cargo deny --locked check

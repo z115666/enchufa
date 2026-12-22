@@ -4,36 +4,31 @@
 
 Revisa los drivers, los dispositivos USB y los registros de Windows, y explica qué falla, desde cuándo y quién puede arreglarlo.
 
-**Versión 0.1: solo lee.** No instala, no reinicia dispositivos, no borra nada y no usa la red.
+**Versión 0.2: solo lee.** No instala drivers, no reinicia dispositivos y no borra nada.
 
 ## Usarlo
 
-```powershell
-.\enchufa.exe
-```
+Aún no hay una versión publicada. La de pruebas sale de cada subida: entra en [Comprobaciones](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml), abre la última en verde y descarga `enchufa-windows` al final de la página. GitHub pide iniciar sesión.
 
-Guarda `enchufa-informe.html` y `enchufa-informe.json` en la carpeta actual. No necesita permisos de administrador.
+- `Enchufa_..._x64-setup.exe` instala la ventana, solo para tu usuario y sin permisos de administrador.
+- `enchufa-cli.exe` hace lo mismo desde una terminal y guarda el informe en HTML y JSON. `--ayuda` enseña las opciones.
 
-| Opción | Efecto |
-|---|---|
-| `--dias N` | Días de registros que revisa, de 1 a 365. Por defecto, 30 |
-| `--salida CARPETA` | Dónde guardar el informe |
-| `--completo` | Incluye números de serie. No compartas ese informe |
-
-El informe normal oculta los números de serie, pero sí contiene los nombres de tus dispositivos.
+El programa aún no lleva firma de Windows, así que SmartScreen o el antivirus pueden avisar.
 
 ## Compilarlo
 
 ```powershell
 cargo test
-cargo build --release
+cargo run -p enchufa          # la ventana
+cargo run -p enchufa-cli      # la terminal
 ```
 
 ## Cómo está hecho
 
 - `motor`: las reglas. No toca el sistema, así que se prueba en cualquier equipo.
 - `sistema`: lee Windows. Es la única parte con código `unsafe`, y solo llama a funciones de consulta.
-- `cli`: la línea de comandos. La ventana llegará con Tauri.
+- `ventana`: la app, con Tauri. La interfaz está en `ventana/web`, sin dependencias de JavaScript.
+- `cli`: la línea de comandos.
 
 Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.md).
 
@@ -41,7 +36,7 @@ Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.
 
 ## English
 
-Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.1 is read-only**: it installs nothing, restarts nothing and makes no network connections. Run `enchufa.exe`; it writes an HTML and a JSON report to the current folder. Serial numbers are hidden unless you pass `--completo`.
+Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.2 is read-only**: it installs no drivers and restarts nothing. Test builds are attached to each green run of the [checks workflow](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml). Reports hide serial numbers.
 
 ## Licencia
 

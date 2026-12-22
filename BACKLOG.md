@@ -52,13 +52,14 @@ Cada sprint empieza con un prototipo que apruebas y termina con una versión que
 - [x] Detección de «empezó tras cambiar el driver»
 - [x] Informe en JSON y HTML, sin números de serie
 - [x] Prototipo del Diario
-- [ ] Aprobar el Diario
+- [x] Diario y botón de actualizar aprobados (22-dic-2026)
 - [x] Prueba automática en un Windows real en cada subida
 - [ ] Prueba en dos equipos con Windows y ajuste de umbrales con datos reales
-- [ ] Fecha y firma de cada driver
-- [ ] Mapa de puertos y concentradores
-- [ ] Primera ventana con Tauri
-- [ ] Botón «Actualizar Enchufa»: busca la última versión en las Releases del repositorio, la descarga, comprueba la firma y reinicia
+- [x] Fecha y proveedor de cada driver
+- [ ] Firma de cada driver
+- [x] Mapa de aparatos y concentradores
+- [x] Primera ventana con Tauri: Conexiones, Drivers, Diario y Ajustes
+- [ ] Botón «Actualizar Enchufa» (hecho, a falta de la clave de firma): busca la última versión en las Releases del repositorio, la descarga, comprueba la firma y reinicia
 - [ ] Actualización automática al cerrar, que se puede apagar
 
 Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el Administrador de dispositivos en dos equipos.
@@ -81,6 +82,13 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Contraste con la lista de drivers vulnerables de Microsoft
 - [ ] Contraste con LOLDrivers, tras revisar su licencia
 - [ ] Retirada guiada con copia
+
+### Drivers de fabricantes (repartido entre los sprints 3, 4 y 5)
+- [x] Estudio de viabilidad: [docs/drivers-de-terceros.md](docs/drivers-de-terceros.md)
+- [ ] Aprobar el alcance
+- [ ] Prototipo del permiso y de la vuelta atrás
+- [ ] Comprobar e instalar un paquete descargado por el usuario
+- [ ] Primer conector con descarga
 
 ### Sprint 5: piloto automático (v0.5)
 - [ ] Vigilancia en segundo plano: reacciona a los eventos cuando ocurren, sin esperar al análisis semanal

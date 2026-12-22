@@ -1,0 +1,6 @@
+{
+  "identifier": "principal",
+  "description": "Lo único que la interfaz puede pedir",
+  "windows": ["main"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-revisar", "allow-guardar-informe", "allow-buscar-version", "allow-instalar-version"]
+}

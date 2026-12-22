@@ -279,7 +279,7 @@ mod pruebas {
         z.start_file("..\\..\\malo.exe", zip::write::SimpleFileOptions::default()).expect("entrada");
         z.write_all(&std::fs::read(e).expect("leer")).expect("escribir");
         z.finish().expect("cerrar");
-        let r = comprobar(&CONOCIDOS[0], &d, &t).map(|p| p.ficha);
+        let r = comprobar(&CONOCIDOS[0], &d, &t).map(|p| p.ficha.clone());
         assert!(r.as_ref().is_err_and(|e| e.contains("Microsoft Corporation")), "{r:?}");
         assert_eq!(std::fs::read_dir(&t).expect("taller").count(), 0);
         assert!(!d.join("malo.exe").exists());
@@ -289,7 +289,7 @@ mod pruebas {
         let d = carpeta("origen");
         std::fs::write(d.join("GCC_1.exe"), b"x").expect("fichero");
         std::fs::write(d.join("GCC_1.exe:Zone.Identifier"), "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://malo.es/GCC_1.exe\r\n").expect("origen");
-        let r = comprobar(&CONOCIDOS[0], &d, &d).map(|p| p.ficha);
+        let r = comprobar(&CONOCIDOS[0], &d, &d).map(|p| p.ficha.clone());
         assert!(r.is_err_and(|e| e.contains("malo.es")));
     }
     #[test]

@@ -1,0 +1,8 @@
+//! Motor de diagnóstico: recibe un `Equipo` y devuelve conclusiones. No toca el sistema.
+#![forbid(unsafe_code)]
+pub mod evento;
+pub mod fecha;
+pub mod informe;
+pub mod modelo;
+pub mod reglas;
+pub mod setupapi;

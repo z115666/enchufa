@@ -1,0 +1,12 @@
+[package]
+name = "enchufa"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+[lints]
+workspace = true
+[dependencies]
+enchufa-motor = { path = "../motor" }
+enchufa-sistema = { path = "../sistema" }
+serde_json = "1"

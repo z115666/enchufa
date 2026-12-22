@@ -1,0 +1,13 @@
+[package]
+name = "enchufa-motor"
+description = "Reglas de diagnóstico. Sin acceso al sistema: solo datos de entrada y conclusiones."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license-file.workspace = true
+[lints]
+workspace = true
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+quick-xml = "0.38"

@@ -1,0 +1,26 @@
+//! Lectura del equipo. Aquí solo hay funciones de consulta: ninguna instala, reinicia ni borra.
+#[cfg(windows)]
+mod dispositivos;
+#[cfg(windows)]
+mod registros;
+
+use enchufa_motor::modelo::Equipo;
+
+#[cfg(windows)]
+pub fn leer(dias: u32) -> Equipo {
+    let mut e = Equipo::default();
+    dispositivos::leer(&mut e);
+    registros::leer(&mut e, dias);
+    e
+}
+
+#[cfg(not(windows))]
+pub fn leer(_dias: u32) -> Equipo {
+    let mut e = Equipo::default();
+    e.fuentes.push(enchufa_motor::modelo::Fuente {
+        nombre: "Sistema".into(),
+        leidos: 0,
+        aviso: Some("Esta versión solo lee equipos con Windows".into()),
+    });
+    e
+}

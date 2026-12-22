@@ -1,0 +1,143 @@
+# Enchufa: backlog y plan de sprints
+
+Actualiza los drivers de Windows desde fuentes oficiales y diagnostica puertos USB, concentradores y periféricos.
+
+Estado: Sprint 0 aprobado (prototipo y logo A). Sprint 1 en curso.
+
+**Principio del producto:** automático por defecto. La app detecta, decide y arregla sola lo que es reversible. Solo interrumpe si hace falta permiso o hay que mover algo con la mano.
+
+## Dirección de diseño
+
+Según el modo `new-ui` de mi laboratorio de diseño.
+
+1. **Producto:** revisa los drivers y los cables de tu PC, arregla lo que es seguro y te dice qué mover con la mano.
+2. **Carácter:** táctil, franco, bromista.
+3. **Mundo:** la trasera de un PC, con su chapa, sus puertos azules y sus cables de goma.
+4. **Momentos:** el panel de puertos con cables vivos. El resto de la pantalla es silencioso.
+5. **Firma:** el cable. La velocidad del pulso representa la del USB, y cada aparato pone la cara de cómo está.
+
+## Decisiones técnicas
+
+| Decisión | Motivo | Alternativa |
+|---|---|---|
+| Rust + Tauri 2 | El prototipo web pasa casi tal cual a la app, memoria segura en la parte con privilegios y camino a macOS | .NET 10 + WinUI 3: integración más directa con Windows, pero la interfaz habría que rehacerla para macOS |
+| Fuente principal: Windows Update Agent API | Interfaz documentada por Microsoft, que ya empareja cada driver con su hardware | Base de datos propia: inviable de mantener y con riesgo legal y de seguridad |
+| Fabricantes: enlace a su web oficial | No redistribuimos binarios ni extraemos datos de sus webs | Descarga directa, solo donde el fabricante la permita por escrito |
+| Copia y restauración: `pnputil` | Herramienta incluida en Windows | Copiar carpetas a mano |
+| Inventario y errores: SetupAPI y CfgMgr32 | Códigos de problema reales de cada dispositivo | Interpretar la salida de texto de comandos |
+
+## Límites de la primera versión
+
+- No habrá un catálogo de millones de drivers como el que anuncia AVG. Habrá lo que ofrece Windows Update y enlaces oficiales.
+- BIOS y firmware nunca se instalan solos.
+- Un cable malo, un puerto roto o la falta de corriente se diagnostican, pero no se arreglan por software.
+- La corriente que Windows conoce es la que declara cada aparato, no una medida real.
+
+## Sprints
+
+Cada sprint empieza con un prototipo que apruebas y termina con una versión que puedes probar.
+
+### Sprint 0: prototipo y viabilidad
+- [x] Fuentes de drivers viables
+- [x] Prototipo navegable, claro y oscuro, ancho y estrecho
+- [x] Tres propuestas de logo
+- [x] Aprobación del prototipo y del logo A (22-dic-2026)
+- [x] Nombre «Enchufa», Rust y repositorio público con licencia privativa (22-dic-2026)
+- [x] Repositorio con integración continua
+
+### Sprint 1: ver sin tocar (v0.1)
+- [x] Inventario de dispositivos y código de error de cada uno
+- [x] Lectura de eventos de Windows y del diario de instalación de drivers
+- [x] Reglas que cruzan ambos y dicen quién lo arregla: app, app con permiso o persona
+- [x] Detección de «empezó tras cambiar el driver»
+- [x] Informe en JSON y HTML, sin números de serie
+- [x] Prototipo del Diario
+- [ ] Aprobar el Diario
+- [ ] Prueba en dos equipos con Windows y ajuste de umbrales con datos reales
+- [ ] Fecha y firma de cada driver
+- [ ] Mapa de puertos y concentradores
+- [ ] Primera ventana con Tauri
+
+Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el Administrador de dispositivos en dos equipos.
+
+### Sprint 2: diagnóstico USB (v0.2)
+- [ ] Aviso cuando un aparato va por debajo de su velocidad
+- [ ] Corriente declarada frente a la disponible
+- [ ] Historial de desconexiones y detección en vivo al mover un cable
+- [ ] Reinicio de un dispositivo concreto
+
+### Sprint 3: actualizar con red de seguridad (v0.3)
+- [ ] Búsqueda en Windows Update, opcionales incluidos
+- [ ] Punto de restauración y copia previa
+- [ ] Instalación de uno en uno, prueba y vuelta atrás
+- [ ] Pantalla de copias
+
+Aceptación: probado antes en máquina virtual con instantánea. Un fallo provocado recupera el driver anterior.
+
+### Sprint 4: seguridad de drivers (v0.4)
+- [ ] Contraste con la lista de drivers vulnerables de Microsoft
+- [ ] Contraste con LOLDrivers, tras revisar su licencia
+- [ ] Retirada guiada con copia
+
+### Sprint 5: piloto automático (v0.5)
+- [ ] Vigilancia en segundo plano: reacciona a los eventos cuando ocurren, sin esperar al análisis semanal
+- [ ] Escalera de reparación: reiniciar el dispositivo, reinstalar, volver atrás, avisar. Se detiene en cuanto funciona
+- [ ] Freno: máximo de intentos por dispositivo y día, para no entrar en bucle
+- [ ] Comprobar el resultado en los días siguientes y deshacer lo que no mejore
+- [ ] Diario con «Deshacer» en cada acción
+- [ ] Momento oportuno: ni con batería, ni jugando, ni en una videollamada
+
+### Sprint 6: publicación (v1.0)
+- [ ] Instalador firmado, actualización de la app y README en español e inglés
+- [ ] QA en al menos dos equipos y comprobación con AVG
+
+### Más adelante
+- [ ] **macOS:** diagnóstico USB y avisos de actualización del sistema. Los drivers de Apple llegan con macOS, así que la parte de drivers no se traslada tal cual.
+- [ ] Windows sobre ARM
+- [ ] Paquete de drivers para equipos sin red
+- [ ] Microsoft Store: comprobar antes si admite el servicio con privilegios
+
+## Qué eventos lee
+
+| Registro | Eventos | Para qué |
+|---|---|---|
+| System | 219 | Un driver no carga. Se ignora WudfRd, que avisa al arrancar y después carga |
+| System | 7, 11, 51, 129, 153, 157 | Discos con sectores malos, lentos o que se desconectan |
+| System | 4101 | La gráfica deja de responder |
+| System | 41, 1001 | Apagones y pantallazos azules, por separado |
+| System | 20 | Actualizaciones que fallan una y otra vez |
+| Kernel-PnP/Configuration | 400, 411 | Cambios de driver y dispositivos que no arrancan |
+| CodeIntegrity/Operational | 3023, 3033, 3077 | Drivers bloqueados por seguridad |
+| setupapi.dev.log | Secciones fallidas | Instalaciones de drivers sin terminar |
+
+Que un fallo empiece después de cambiar un driver es un indicio, no una prueba. Por eso volver atrás pide permiso y luego se comprueba si funcionó.
+
+## Seguridad (SDLC)
+
+| Amenaza | Control |
+|---|---|
+| Driver manipulado o sin firma | Verificar la firma antes de instalar. Sin firma válida no se instala y no hay botón para saltárselo |
+| Abuso del componente con privilegios | Proceso aparte y mínimo, con lista cerrada de operaciones y validación de quien llama |
+| Inyección de comandos | Llamadas directas a la API. Con `pnputil`, argumentos separados y nunca una consola |
+| Volver a una versión vulnerable | Comprobar la lista de vulnerables también al restaurar |
+| Reparar en bucle | Límite de intentos y parada al primer éxito |
+| Evento falsificado para provocar una acción | Un evento nunca basta: se confirma el estado real del dispositivo antes de actuar |
+| Equipo que no arranca | Punto de restauración, copia, instalación de uno en uno y exclusión del firmware |
+| Suplantación de la actualización de la app | Paquetes firmados y clave fuera del repositorio |
+| Privacidad | Sin telemetría. El inventario no sale del equipo, salvo lo que Windows Update necesita |
+
+## Terminado significa
+
+1. El prototipo del sprint está aprobado.
+2. Pasan pruebas, `cargo clippy`, `cargo audit`, CodeQL y búsqueda de secretos.
+3. `auditar.ps1` y `record-wiring.ps1 -Check` de mi laboratorio de diseño, sin hallazgos pendientes.
+4. Revisado en navegador a 1280 y 375 px, con teclado, en claro y oscuro.
+5. La versión anterior queda etiquetada y se puede volver a ella.
+6. Notas de versión y backlog al día.
+
+## PDCA de cada sprint
+
+- **Planificar:** objetivo, amenazas nuevas y prototipo.
+- **Hacer:** desarrollo en rama con revisión.
+- **Verificar:** lista anterior y prueba en tu equipo.
+- **Actuar:** lo aprendido pasa al backlog antes de abrir el siguiente.

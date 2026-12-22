@@ -1,0 +1,93 @@
+use serde::Serialize;
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Dispositivo {
+    pub id: String,
+    pub nombre: String,
+    pub clase: String,
+    pub fabricante: String,
+    pub padre: String,
+    pub version: String,
+    pub inf: String,
+    /// Código de problema del Administrador de dispositivos. `None` si funciona.
+    pub problema: Option<u32>,
+}
+
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Evento {
+    pub canal: String,
+    pub proveedor: String,
+    pub id: u32,
+    /// Segundos desde 1970, en UTC.
+    pub momento: i64,
+    pub datos: Vec<(String, String)>,
+}
+
+impl Evento {
+    pub fn dato(&self, nombre: &str) -> Option<&str> {
+        self.datos.iter().find(|(n, _)| n.eq_ignore_ascii_case(nombre)).map(|(_, v)| v.as_str())
+    }
+    /// Identificador de dispositivo al que se refiere el evento.
+    pub fn dispositivo(&self) -> Option<&str> {
+        self.dato("DeviceInstanceId").or_else(|| self.dato("DriverNameLength").and(self.dato("DriverName")))
+    }
+}
+
+/// Instalación que Windows no pudo terminar, según `setupapi.dev.log`.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct InstalacionFallida {
+    pub asunto: String,
+    /// Hora local tal como la escribe Windows.
+    pub cuando: String,
+    pub codigo: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Fuente {
+    pub nombre: String,
+    pub leidos: usize,
+    /// Motivo por el que no se pudo leer, si lo hubo.
+    pub aviso: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Equipo {
+    pub dispositivos: Vec<Dispositivo>,
+    pub eventos: Vec<Evento>,
+    pub instalaciones_fallidas: Vec<InstalacionFallida>,
+    pub fuentes: Vec<Fuente>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gravedad {
+    Alta,
+    Media,
+    Baja,
+}
+
+/// Quién resolvería el problema. La versión 0.1 no ejecuta ninguna acción.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Quien {
+    /// Reversible y de bajo riesgo: la app puede hacerlo sola.
+    App,
+    /// La app puede hacerlo, pero pregunta antes.
+    Permiso,
+    /// Requiere manos: cable, puerto, pieza o web del fabricante.
+    Persona,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct Hallazgo {
+    pub regla: &'static str,
+    pub gravedad: Gravedad,
+    pub quien: Quien,
+    pub titulo: String,
+    pub explicacion: String,
+    pub que_hacer: String,
+    pub dispositivo: Option<String>,
+    pub veces: usize,
+    pub primera: Option<i64>,
+    pub ultima: Option<i64>,
+}

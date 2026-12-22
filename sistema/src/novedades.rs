@@ -13,7 +13,7 @@ const CRITERIO: &str = "(IsInstalled=0 and Type='Driver' and IsHidden=0) or (IsI
 
 /// Las fechas de COM son días desde el 30 de diciembre de 1899.
 fn segundos(dias: f64) -> Option<i64> {
-    (dias > 25_569.0 && dias < 100_000.0).then(|| ((dias - 25_569.0) * 86_400.0) as i64)
+    (dias > 25_569.0 && dias < 100_000.0).then_some(((dias - 25_569.0) * 86_400.0) as i64)
 }
 
 fn consultar() -> windows::core::Result<Vec<Novedad>> {

@@ -2,6 +2,8 @@
 
 Estudio de viabilidad, 22 de diciembre de 2026.
 
+**Alcance aprobado el 22 de diciembre de 2026.**
+
 **Conclusión:** viable con una lista cerrada de fabricantes, cada uno con su conector. No es viable «buscar en la web de cualquiera»: no hay una forma común de saber cuál es la versión correcta, y una búsqueda abierta es la vía por la que se cuela un driver falso.
 
 ## De dónde saldría cada driver
@@ -44,6 +46,13 @@ Cada paso tiene que salir bien para pasar al siguiente. No habrá un botón para
 
 Por eso la red principal es la copia del driver, y el punto de restauración es la segunda.
 
+## Placas Gigabyte
+
+- Vía: Windows Update primero. Para lo demás, se abre la página oficial de la placa, el usuario descarga y Enchufa comprueba e instala.
+- No se usa GIGABYTE Control Center como intermediario: no hemos encontrado una línea de comandos documentada, y también ofrece BIOS y firmware, que están fuera.
+- Aviso prioritario: `GVCIDrv64.sys` y `gdrv3.sys`, incluidos en Control Center 26.03.31.01 y anteriores, son vulnerables. Corregido en 26.08.28.01. También es vulnerable `gdrv.sys`, de APP Center anterior a 19.0227.1.
+- La regla debe mirar la versión o el hash, no solo el nombre del fichero: la versión corregida puede conservar el nombre.
+
 ## Riesgos que quedan
 
 | Riesgo | Qué se hace |
@@ -70,3 +79,5 @@ Por eso la red principal es la copia del driver, y el punto de restauración es 
 - [SetupVerifyInfFile](https://learn.microsoft.com/windows/win32/api/setupapi/nf-setupapi-setupverifyinffilew)
 - [Lista de drivers vulnerables de Microsoft](https://learn.microsoft.com/en-us/windows/security/application-security/application-control/app-control-for-business/design/microsoft-recommended-driver-block-rules)
 - [Estrategias de actualización de Dell](https://www.dell.com/support/manuals/en-au/command-update/dell_update_strategies)
+- [Aviso de seguridad de Gigabyte, 21 de septiembre de 2026](https://www.gigabyte.com/security/security-advisory/2454)
+- [CVE-2019-7630](https://tenable.com/cve/CVE-2019-7630)

@@ -80,10 +80,13 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 
 ### Sprint 4: seguridad de drivers (v0.4)
 - [ ] Contraste con la lista de drivers vulnerables de Microsoft
+- [ ] Aviso de los drivers vulnerables de GIGABYTE Control Center (hasta 26.03.31.01), por versión o hash
 - [ ] Contraste con LOLDrivers, tras revisar su licencia
 - [ ] Retirada guiada con copia
 
 ### Drivers de fabricantes (repartido entre los sprints 3, 4 y 5)
+- [x] Alcance aprobado (22 dic 2026)
+- [ ] Prototipo del permiso y la vuelta atrás, pendiente de aprobación
 - [x] Estudio de viabilidad: [docs/drivers-de-terceros.md](docs/drivers-de-terceros.md)
 - [ ] Aprobar el alcance
 - [ ] Prototipo del permiso y de la vuelta atrás

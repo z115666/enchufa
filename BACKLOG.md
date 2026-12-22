@@ -88,8 +88,6 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [x] Alcance aprobado (22 dic 2026)
 - [ ] Prototipo del permiso y la vuelta atrás, pendiente de aprobación
 - [x] Estudio de viabilidad: [docs/drivers-de-terceros.md](docs/drivers-de-terceros.md)
-- [ ] Aprobar el alcance
-- [ ] Prototipo del permiso y de la vuelta atrás
 - [ ] Comprobar e instalar un paquete descargado por el usuario
 - [ ] Primer conector con descarga
 

@@ -44,7 +44,28 @@ Por eso «diagnóstico gratis y arreglo de pago» es el modelo más expuesto, au
 
 ## Modelo de cobro
 
-Preferido: **pago único con prueba completa durante unos días**. Se paga por la app, no por cada arreglo. Terminada la prueba, revisar y explicar sigue funcionando.
+Aprobado por Alberto el 23 de diciembre de 2026: **pago único con unos días de prueba completa, sin ser agresivos**, una tabla clara de lo gratuito y lo de pago, y el código a la vista para auditarlo.
+
+Reparto propuesto, pendiente de su visto bueno:
+
+| | Gratis, para siempre | Completa, pago único |
+|---|---|---|
+| Revisar drivers, USB y registros | Sí | Sí |
+| Explicar cada fallo y cómo arreglarlo a mano | Sí | Sí |
+| Avisar de drivers nuevos y vulnerables | Sí | Sí |
+| Guardar el informe | Sí | Sí |
+| Actualizaciones de seguridad de Enchufa | Sí | Sí |
+| Deshacer lo que Enchufa haya instalado | Sí | Sí |
+| Instalar drivers con copia y vuelta atrás | Durante la prueba | Sí |
+| Vigilar en segundo plano y reparar | Durante la prueba | Sí |
+
+Cómo se ofrece:
+
+- La prueba no pide tarjeta ni cuenta.
+- Al terminar, un solo aviso. Después, la tabla queda en Ajustes y no vuelve a salir sola.
+- Sin cuentas atrás, sin descuentos que caducan y sin precio junto a un fallo.
+- Se dice «código a la vista» o «auditable», nunca «código abierto» o «software libre»: la licencia es privativa.
+- Con el código público, alguien con conocimientos puede saltarse el pago. Se acepta: ocultarlo quitaría el argumento de confianza.
 
 ## Gastos conocidos
 

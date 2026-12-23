@@ -220,7 +220,10 @@ async fn buscar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Resu
         .and_then(|b| b.build())
         .map_err(|_| tr!("Error interno"))?;
     // El propio actualizador descarta las versiones que no son más nuevas.
-    let u = buscador.check().await.map_err(|_| tr!("No he podido consultar GitHub. Comprueba la conexión"))?;
+    let u = buscador.check().await.map_err(|e| match e {
+        tauri_plugin_updater::Error::ReleaseNotFound => tr!("Aún no hay ninguna versión publicada"),
+        _ => tr!("No he podido consultar GitHub. Comprueba la conexión"),
+    })?;
     let v = Version {
         actual,
         nueva: u.as_ref().map(|u| u.version.clone()),

@@ -61,7 +61,7 @@ Cada sprint empieza con un prototipo que apruebas y termina con una versión que
 - [ ] Firma de cada driver
 - [x] Mapa de aparatos y concentradores
 - [x] Primera ventana con Tauri: Conexiones, Drivers, Diario y Ajustes
-- [ ] Botón «Actualizar Enchufa» (hecho, a falta de la clave de firma): busca la última versión en las Releases del repositorio, la descarga, comprueba la firma y reinicia
+- [ ] Botón «Actualizar Enchufa» (hecho, a falta de la primera versión publicada): busca la última versión en las Releases del repositorio, la descarga, comprueba la firma y reinicia
 - [ ] Actualización automática al cerrar, que se puede apagar
 
 Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el Administrador de dispositivos en dos equipos.
@@ -137,7 +137,8 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Preguntar por escrito a Stripe si admite Enchufa ([docs/venta.md](docs/venta.md))
 - [ ] Certificado de firma para la edición web
 - [ ] Enviar cada versión a Microsoft Defender para su análisis
-- [ ] Generar la clave de firma de las actualizaciones y guardar sus dos secretos en GitHub (Alberto)
+- [x] Generar la clave de firma de las actualizaciones y guardar sus dos secretos en GitHub (Alberto)
+- [ ] Primera versión publicada y prueba de una actualización de verdad, de una versión a la siguiente
 - [x] Probar la 0.4.0 en el PC de Alberto: instalada, y acepta el instalador firmado de GIGABYTE Control Center
 - [x] GIGABYTE Control Center seguía en la 26.11.17.01 porque es la que trae el paquete 26.12.14.01
 - [ ] Instalador firmado, actualización de la app y README en español e inglés

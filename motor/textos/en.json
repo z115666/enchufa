@@ -199,6 +199,7 @@
  "No he encontrado problemas": "I found no problems",
  "No he podido actualizar": "I couldn't update",
  "No he podido buscar versiones nuevas": "I couldn't look for new versions",
+ "Aún no hay ninguna versión publicada": "No version has been published yet",
  "No he podido consultar GitHub. Comprueba la conexión": "I couldn't reach GitHub. Check your connection",
  "No he podido guardar {0}: {1}": "I couldn't save {0}: {1}",
  "No he podido leer qué módulos trae, así que solo comprobaré la versión del programa.": "I couldn't read which modules it carries, so I'll only check the program's version.",

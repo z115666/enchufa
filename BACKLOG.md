@@ -114,8 +114,10 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Matriz de QA completa
 - [ ] Política de privacidad y ficha de la Store en español e inglés
 - [ ] Tráiler en los dos idiomas, grabado con la app real
-- [ ] Aprobar el reparto entre lo gratuito y lo de pago, y el precio ([docs/venta.md](docs/venta.md))
-- [ ] Prototipo de la tabla de Ajustes y del aviso único al terminar la prueba
+- [x] Reparto entre lo gratuito y lo de pago, con 14 días de prueba ([docs/venta.md](docs/venta.md))
+- [x] Licencia con permiso para auditar y página del ciclo seguro
+- [ ] Decidir el precio
+- [ ] Aprobar el prototipo de la tabla de Ajustes y del aviso único, y construirlo
 - [ ] Decidir qué pasa con la descarga gratuita de GitHub
 - [ ] Notas de cada versión en los dos idiomas: hoy se verían en el idioma en que se escriban
 - [ ] Preguntar por escrito a Stripe si admite Enchufa ([docs/venta.md](docs/venta.md))

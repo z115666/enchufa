@@ -20,11 +20,21 @@ LICENCIA PRIVATIVA
    distribuir, vender, alquilar, sublicenciar ni usar el Software, entero o en
    parte, en otros productos o servicios, ni usar su nombre, logotipo o mascota.
 
-5. Los componentes de terceros conservan sus propias licencias, recogidas en
+5. Permiso para auditar. Cualquiera puede descargar este repositorio, compilarlo
+   y ejecutarlo en sus propios equipos, y cambiarlo en lo necesario para hacer
+   pruebas, con el único fin de comprobar qué hace el Software y si es seguro.
+   Puede publicar sus conclusiones, favorables o no, con los fragmentos de
+   código necesarios para explicarlas. Este permiso no autoriza a distribuir
+   programas compilados ni versiones modificadas, ni a usar el Software en lugar
+   de comprarlo. Se pide, sin que sea condición del permiso, avisar de los
+   fallos en privado y dar 90 días para corregirlos antes de publicarlos, como
+   explica SECURITY.md.
+
+6. Los componentes de terceros conservan sus propias licencias, recogidas en
    TERCEROS.md. Nada de lo anterior las limita. Tampoco limita los derechos que
    la ley reconoce y que no se pueden excluir por contrato.
 
-6. El Software se ofrece «tal cual», sin garantías de ningún tipo. En la medida
+7. El Software se ofrece «tal cual», sin garantías de ningún tipo. En la medida
    en que la ley lo permita, el autor no responde de los daños derivados de su
    uso.
 
@@ -38,6 +48,15 @@ All rights reserved. This repository is public but it is not open source. You
 may read the code on GitHub and do what GitHub's Terms of Service allow users to
 do with public repositories, and you may download and run, unmodified, the
 programs published by the author under Releases for personal, non-commercial use.
+
+Permission to audit: anyone may download this repository, build it, run it on
+their own machines and change it as needed for testing, for the sole purpose of
+checking what the Software does and whether it is secure. Findings may be
+published, favorable or not, with the code excerpts needed to explain them. This
+does not allow distributing compiled programs or modified versions, or using the
+Software instead of buying it. As a request, not a condition, please report
+vulnerabilities privately and allow 90 days for a fix. See SECURITY.md.
+
 Any other copying, modification, distribution, sale, sublicensing or use of the
 Software, its name, logo or mascot requires the author's prior written
 permission. Third-party components keep their own licenses, see TERCEROS.md.

@@ -33,6 +33,10 @@ cargo run -p enchufa-cli      # la terminal
 - `ventana`: la app, con Tauri. La interfaz está en `ventana/web`, sin dependencias de JavaScript.
 - `cli`: la línea de comandos.
 
+## Audítalo
+
+El código está a la vista para que compruebes qué hace. La licencia permite compilarlo, probarlo y publicar lo que encuentres. El ciclo de desarrollo seguro, con las órdenes para verificarlo, está en [docs/ciclo-seguro.md](docs/ciclo-seguro.md).
+
 Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.md).
 
 ---
@@ -43,6 +47,6 @@ Enchufa checks Windows drivers, USB devices and event logs, and explains what is
 
 ## Licencia
 
-Licencia privativa, todos los derechos reservados. Puedes leer el código, pero no es software libre. Las condiciones están en [LICENSE](LICENSE) y las licencias de los componentes ajenos, en [TERCEROS.md](TERCEROS.md).
+Licencia privativa, todos los derechos reservados. Puedes leer el código y auditarlo, pero no es software libre. Las condiciones están en [LICENSE](LICENSE) y las licencias de los componentes ajenos, en [TERCEROS.md](TERCEROS.md).
 
-Proprietary license, all rights reserved. The code is public to read, not open source. See [LICENSE](LICENSE).
+Proprietary license, all rights reserved. The code is public to read and audit, not open source. See [LICENSE](LICENSE).

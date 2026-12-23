@@ -44,9 +44,9 @@ Por eso «diagnóstico gratis y arreglo de pago» es el modelo más expuesto, au
 
 ## Modelo de cobro
 
-Aprobado por Alberto el 23 de diciembre de 2026: **pago único con unos días de prueba completa, sin ser agresivos**, una tabla clara de lo gratuito y lo de pago, y el código a la vista para auditarlo.
+Aprobado por Alberto el 23 de diciembre de 2026: **pago único con 14 días de prueba completa, sin ser agresivos**, una tabla clara de lo gratuito y lo de pago, y el código a la vista para auditarlo.
 
-Reparto propuesto, pendiente de su visto bueno:
+Reparto aprobado el mismo día, con **14 días** de prueba:
 
 | | Gratis, para siempre | Completa, pago único |
 |---|---|---|

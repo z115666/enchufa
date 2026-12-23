@@ -196,7 +196,10 @@ impl<F: FnOnce() -> Result<(), String>> Banco for Pc<F> {
         }
     }
     fn copiar(&mut self, inf: &str) -> Result<String, String> {
-        let k = self.raiz.join("copias").join(format!("{}-{}", self.ahora(), inf.trim_end_matches(".inf")));
+        let k = self
+            .raiz
+            .join("copias")
+            .join(format!("{}-{}", SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos()), inf.trim_end_matches(".inf")));
         std::fs::create_dir(&k).map_err(|e| tr!("No puedo preparar la carpeta: {0}", e))?;
         pnputil(&["/export-driver".as_ref(), inf.as_ref(), k.as_os_str()])?;
         // Sin su `.inf` y su catálogo firmado, Windows no aceptaría la copia el día que haga falta.

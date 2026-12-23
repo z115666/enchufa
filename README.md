@@ -12,9 +12,12 @@ Habla español e inglés: usa el idioma de Windows y se puede cambiar en Ajustes
 
 ## Usarlo
 
-Aún no hay una versión publicada. La de pruebas sale de cada subida: entra en [Comprobaciones](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml), abre la última en verde y descarga `enchufa-windows` al final de la página. GitHub pide iniciar sesión.
+**[Descarga la última versión](https://github.com/z115666/enchufa/releases/latest)**: es el archivo `Enchufa-…-instalador.exe`. Se instala solo para tu usuario, sin permisos de administrador, y desde la 0.5.2 se actualiza con el botón de Ajustes. Cada actualización va firmada y, si la firma no coincide, no se instala.
 
-- `Enchufa_..._x64-setup.exe` instala la ventana, solo para tu usuario y sin permisos de administrador.
+Para comprobar que el instalador ha salido de este código: `gh attestation verify Enchufa-…-instalador.exe --repo z115666/enchufa`.
+
+Las versiones de prueba salen de cada subida: entra en [Comprobaciones](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml), abre la última en verde y descarga `enchufa-windows` al final de la página. GitHub pide iniciar sesión. Ahí también está la versión de terminal:
+
 - `enchufa-cli.exe` hace lo mismo desde una terminal y guarda el informe en HTML y JSON. `--ayuda` enseña las opciones.
 
 El programa aún no lleva firma de Windows, así que SmartScreen o el antivirus pueden avisar.
@@ -45,7 +48,7 @@ Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.
 
 ## English
 
-Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.5 doesn't install drivers yet**. The only thing it runs, with your permission, is the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. Test builds are attached to each green run of the [checks workflow](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml). Reports hide serial numbers.
+Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.5 doesn't install drivers yet**. The only thing it runs, with your permission, is the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. [Download the latest version](https://github.com/z115666/enchufa/releases/latest). Updates are signed and checked before installing. Windows may warn about an unknown publisher, because the installer has no Windows code signature yet. Reports hide serial numbers.
 
 ## Licencia
 

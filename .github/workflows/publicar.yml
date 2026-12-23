@@ -77,8 +77,9 @@ jobs:
           import datetime, hashlib, json, os, pathlib
           s = pathlib.Path("salida"); exe = next(s.glob("*.exe")); firma = pathlib.Path(f"{exe}.sig")
           v = exe.name.removeprefix("Enchufa-").removesuffix("-instalador.exe")
+          notas = pathlib.Path(f"notas/{v}.md")
           url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['GITHUB_REF_NAME']}/{exe.name}"
-          (s / "latest.json").write_text(json.dumps({"version": v, "notes": "", "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "platforms": {"windows-x86_64": {"signature": firma.read_text().strip(), "url": url}}}, indent=2), encoding="utf-8")
+          (s / "latest.json").write_text(json.dumps({"version": v, "notes": notas.read_text(encoding="utf-8").strip() if notas.exists() else "", "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "platforms": {"windows-x86_64": {"signature": firma.read_text().strip(), "url": url}}}, indent=2), encoding="utf-8")
           (s / "SHA256SUMS").write_text(f"{hashlib.sha256(exe.read_bytes()).hexdigest()}  {exe.name}\n")
           firma.unlink()
           FIN
@@ -109,4 +110,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           previa=""; case "$GITHUB_REF_NAME" in *-*) previa="--prerelease";; esac
-          gh release create "$GITHUB_REF_NAME" salida/* --verify-tag --generate-notes $previa
+          python3 -c 'import json; print(json.load(open("salida/latest.json", encoding="utf-8"))["notes"])' > "$RUNNER_TEMP/notas"
+          gh release create "$GITHUB_REF_NAME" salida/* --verify-tag --title "Enchufa ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notas" $previa

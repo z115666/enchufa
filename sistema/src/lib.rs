@@ -10,9 +10,11 @@ mod programas;
 #[cfg(windows)]
 mod registros;
 #[cfg(windows)]
+mod reinicio;
+#[cfg(windows)]
 pub use programas::version_fichero;
 
-use enchufa_motor::modelo::{Equipo, Novedad};
+use enchufa_motor::modelo::{Equipo, Novedad, Reinicio};
 
 /// `es` si Windows está en español o en otra lengua de España; `en` en los demás casos.
 pub fn idioma() -> &'static str {
@@ -34,6 +36,18 @@ pub fn buscar_drivers() -> Result<Vec<Novedad>, String> {
     return novedades::buscar();
     #[cfg(not(windows))]
     Err(enchufa_motor::tr!("Esta versión solo lee equipos con Windows"))
+}
+
+/// Lectura rápida para saber si una instalación ha terminado: programas y reinicios pendientes.
+pub fn estado() -> (Equipo, Reinicio) {
+    #[cfg(windows)]
+    {
+        let mut e = Equipo::default();
+        programas::leer(&mut e);
+        (e, reinicio::leer())
+    }
+    #[cfg(not(windows))]
+    Default::default()
 }
 
 #[cfg(windows)]

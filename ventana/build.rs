@@ -7,6 +7,7 @@ fn main() {
         "comprobar_paquete",
         "instalar_paquete",
         "olvidar_paquete",
+        "seguir",
         "guardar_informe",
         "buscar_version",
         "instalar_version",

@@ -1,6 +1,6 @@
 # Prioridad de seguridad: CVE y CVSS
 
-Pedido por Alberto el 23 de diciembre de 2026. Prototipo pendiente de su visto bueno. Entra en la edición gratuita.
+Pedido y aprobado por Alberto el 23 de diciembre de 2026. Construido en la 0.5.0. Entra en la edición gratuita.
 
 ## Qué responde
 
@@ -30,10 +30,16 @@ La base NVD no basta: desde el 15 de abril de 2026 [solo completa los fallos pri
 
 ## Cómo llega a la app
 
+**Hoy (0.5.0):** la lista va dentro del programa, en `motor/avisos/avisos.json`. Se regenera con `herramientas/avisos.py` antes de cada versión. La app enseña su fecha y avisa si pasa de 30 días.
+
+**Después**, cuando exista la clave de firma:
+
 1. Una tarea diaria de GitHub reúne las fuentes en un único archivo, solo con los productos que Enchufa reconoce.
 2. Se firma. La app no acepta una lista sin firma válida ni más antigua que la que ya tiene.
 3. La app descarga la lista entera y compara dentro del PC. **Nadie recibe qué drivers tienes.**
 4. Sin internet usa la última y dice de qué día es.
+
+De las fuentes solo se copian datos: identificador, nota y versión corregida. Los textos son de Enchufa.
 
 Cada producto lleva su propia regla para comparar versiones. Ejemplo: Windows llama `32.0.16.2147` al driver 621.47 de NVIDIA, y cada rama tiene su versión corregida.
 

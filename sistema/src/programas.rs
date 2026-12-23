@@ -8,11 +8,11 @@ use windows_sys::Win32::{
 
 const DESINSTALAR: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 
-fn ancho(s: &str) -> Vec<u16> {
+pub(crate) fn ancho(s: &str) -> Vec<u16> {
     s.encode_utf16().chain([0]).collect()
 }
 
-struct Clave(HKEY);
+pub(crate) struct Clave(pub(crate) HKEY);
 impl Drop for Clave {
     fn drop(&mut self) {
         // SAFETY: la abrió `abrir` y se cierra una sola vez.
@@ -20,7 +20,7 @@ impl Drop for Clave {
     }
 }
 
-fn abrir(raiz: HKEY, ruta: &str, vista: REG_SAM_FLAGS) -> Option<Clave> {
+pub(crate) fn abrir(raiz: HKEY, ruta: &str, vista: REG_SAM_FLAGS) -> Option<Clave> {
     let mut k: HKEY = std::ptr::null_mut();
     // SAFETY: cadena terminada en cero; `k` recibe el identificador. Solo se pide lectura.
     let r = unsafe { RegOpenKeyExW(raiz, ancho(ruta).as_ptr(), 0, KEY_READ | vista, &mut k) };

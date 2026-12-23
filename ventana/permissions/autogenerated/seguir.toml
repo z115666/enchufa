@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-seguir"
+description = "Enables the seguir command without any pre-configured scope."
+commands.allow = ["seguir"]
+
+[[permission]]
+identifier = "deny-seguir"
+description = "Denies the seguir command without any pre-configured scope."
+commands.deny = ["seguir"]

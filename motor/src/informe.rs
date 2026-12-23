@@ -2,7 +2,7 @@
 use crate::{
     fecha::{escribir, resolver},
     modelo::{Equipo, Hallazgo, Quien},
-    textos, tr,
+    operaciones, seguridad, textos, tr,
 };
 use serde_json::{json, Value};
 
@@ -55,6 +55,8 @@ pub fn a_json(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> Value {
         "eventos": recuento,
         "discos": e.discos,
         "programas": e.programas,
+        "seguridad": seguridad::a_vista(e),
+        "operaciones": e.operaciones,
         "novedades": e.novedades,
         "fuentes": e.fuentes,
     })
@@ -124,6 +126,17 @@ pub fn a_html(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> String {
             tr!("Los dispositivos responden y los registros que he podido leer están limpios.")
         );
     }
+    if !e.operaciones.is_empty() {
+        c += &format!("<section><h2>{}</h2>", tr!("Lo que he instalado"));
+        for (titulo, pasos) in e.operaciones.iter().rev().map(operaciones::a_texto) {
+            c += &format!(
+                "<article><h3>{}</h3><ul>{}</ul></article>",
+                esc(&titulo),
+                pasos.iter().map(|p| format!("<li>{}</li>", esc(p))).collect::<String>()
+            );
+        }
+        c += "</section>";
+    }
     let fuentes: String = e
         .fuentes
         .iter()
@@ -139,7 +152,7 @@ pub fn a_html(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> String {
         "<!doctype html><html lang={}><meta charset=utf-8><meta name=viewport content='width=device-width'><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>{}</title><style>:root{{color-scheme:light dark}}body{{margin:0 auto;padding:32px 20px 64px;max-width:760px;font:17px/1.55 system-ui,sans-serif;background:light-dark(#fff,#171918);color:light-dark(#1d1f1e,#f0f3f1)}}h1{{font-size:34px;line-height:1.15}}h2{{font-size:24px;margin:40px 0 0}}h3{{font-size:18px;margin:0}}p{{margin:4px 0}}.m,li{{color:light-dark(#59605c,#aab2ad);font-size:15px}}article{{border-top:1px solid light-dark(#d5dad7,#383e3a);padding:16px 0;margin-top:12px;overflow-wrap:anywhere}}</style><h1>{titulo}</h1><p>{}</p>{c}<section><h2>{}</h2><ul>{fuentes}</ul></section></html>",
         textos::codigo(),
         tr!("Informe de Enchufa"),
-        tr!("He revisado {0} dispositivos y los registros de los últimos {1} días. No he cambiado nada.", e.dispositivos.len(), dias),
+        tr!("He revisado {0} dispositivos y los registros de los últimos {1} días. Revisar no cambia nada.", e.dispositivos.len(), dias),
         tr!("Qué he leído")
     )
 }

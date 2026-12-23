@@ -108,11 +108,16 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [x] Idioma según Windows, con opción en Ajustes. Inglés si no hay traducción
 - [x] La CI falla si falta una traducción
 
+### Trazabilidad ([docs/trazabilidad.md](docs/trazabilidad.md))
+- [x] Aviso de reinicio, registro de cada paso y comprobación de la versión, también tras reiniciar (0.5.0)
+- [ ] Probar en el PC de Alberto la actualización de GIGABYTE Control Center con la 0.5.0, hasta «Hecho y comprobado»
+- [ ] Comprobar tras reiniciar aunque no se abra Enchufa
+
 ### Prioridad de seguridad ([docs/seguridad-cve.md](docs/seguridad-cve.md))
-- [ ] Aprobar el prototipo del cuadro de seguridad
-- [ ] Revisar las condiciones de uso de los boletines de NVIDIA y de los registros CVE
+- [x] Cuadro de seguridad: comparación dentro del PC, con «Sin datos» cuando no se puede saber (0.5.0)
+- [ ] Revisar las condiciones de uso de los boletines de NVIDIA y de los registros CVE antes de vender
+- [ ] Añadir fabricantes: AMD, Realtek, MediaTek, Intel
 - [ ] Tarea diaria que reúne CISA, NVIDIA y avisos de fabricantes en una lista firmada
-- [ ] Comparación dentro del PC, con «Sin datos» cuando no se pueda saber
 - [ ] Ver la versión de los módulos de GIGABYTE Control Center
 
 ### Sprint 6: publicación (v1.0)

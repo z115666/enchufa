@@ -527,26 +527,31 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
     v
 }
 
-/// Programas de fabricante con una versión que tiene un fallo de seguridad conocido.
+/// Lo que el cuadro de seguridad da por afectado. Sale de la misma comparación para no contradecirse.
 fn programas_vulnerables(e: &Equipo) -> Vec<Hallazgo> {
-    use crate::programas::{anterior, instalado, CONOCIDOS};
-    let viejo = CONOCIDOS
-        .iter()
-        .filter_map(|c| instalado(c, e).filter(|p| anterior(&p.version, c.segura) == Some(true)).map(|p| (c, p)));
-    viejo
-        .map(|(c, p)| Hallazgo {
-            regla: "programa-vulnerable",
-            gravedad: Gravedad::Alta,
-            quien: Quien::Permiso,
-            titulo: tr!("{0} tiene un fallo de seguridad", c.nombre),
-            explicacion: format!("{} {}", (c.aviso)(), tr!("Tienes la {0}. Está corregido desde la {1}.", p.version, c.segura)),
-            que_hacer: tr!("Actualizarlo desde Drivers, o desinstalarlo si no lo usas."),
-            dispositivo: None,
-            veces: 1,
-            primera: None,
-            ultima: None,
-            momentos: vec![],
-            cambio: None,
+    let cuadro = crate::seguridad::a_vista(e);
+    let tx = |v: &serde_json::Value, k: &str| v[k].as_str().unwrap_or_default().to_string();
+    let malos = cuadro["lista"].as_array().into_iter().flatten().filter(|v| v["total"].is_u64());
+    malos
+        .map(|v| {
+            let mut explicacion = format!("{} {}", tx(v, "permite"), tr!("Tienes la {0}. Está corregido desde la {1}.", tx(v, "version"), tx(v, "corregida")));
+            if v["ataques"] == true {
+                explicacion += &format!(" {}", tr!("Se ha usado en ataques reales, según CISA."));
+            }
+            Hallazgo {
+                regla: "programa-vulnerable",
+                gravedad: Gravedad::Alta,
+                quien: if v["clave"] == "gcc" { Quien::Permiso } else { Quien::Persona },
+                titulo: tr!("{0} tiene fallos de seguridad conocidos", tx(v, "nombre")),
+                explicacion,
+                que_hacer: tx(v, "que_hacer"),
+                dispositivo: None,
+                veces: 1,
+                primera: None,
+                ultima: None,
+                momentos: vec![],
+                cambio: None,
+            }
         })
         .collect()
 }

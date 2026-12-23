@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Dispositivo {
@@ -89,6 +89,8 @@ pub struct Equipo {
     pub novedades: Option<Vec<Novedad>>,
     pub instalaciones_fallidas: Vec<InstalacionFallida>,
     pub fuentes: Vec<Fuente>,
+    /// Lo que Enchufa ha lanzado en este equipo, de más antiguo a más reciente.
+    pub operaciones: Vec<Operacion>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -127,4 +129,63 @@ pub struct Hallazgo {
     pub momentos: Vec<i64>,
     /// Cuándo cambió el driver al que se atribuye el fallo.
     pub cambio: Option<i64>,
+}
+
+/// Reinicios que Windows tiene pendientes y cuándo arrancó por última vez.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Reinicio {
+    /// Windows o Windows Update piden reiniciar.
+    pub windows: bool,
+    /// Ficheros que se cambiarán al arrancar.
+    pub ficheros: usize,
+    pub arranque: i64,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Resultado {
+    #[default]
+    EnMarcha,
+    /// El instalador se cerró y aún no se ve la versión nueva.
+    Esperando,
+    PideReinicio,
+    Hecha,
+    OtraVersion,
+    SinCambios,
+    /// El programa ha desaparecido.
+    Falta,
+}
+
+/// Cada paso de una operación.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Hecho {
+    Comprobada,
+    Permiso,
+    Cerrado(Option<u32>),
+    SinAbrir(String),
+    PideReinicio,
+    Reiniciado,
+    Comprobado(String),
+}
+
+/// Instalación lanzada por Enchufa, con todo su rastro.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Operacion {
+    pub clave: String,
+    pub nombre: String,
+    pub antes: String,
+    pub esperada: String,
+    pub fichero: String,
+    pub firmante: String,
+    /// Huella del instalador que se ejecutó.
+    pub sha256: String,
+    pub origen: Option<String>,
+    pub inicio: i64,
+    pub fin: Option<i64>,
+    /// Código con el que terminó el instalador.
+    pub salida: Option<u32>,
+    pub reinicio_antes: Reinicio,
+    pub resultado: Resultado,
+    pub pasos: Vec<(i64, Hecho)>,
 }

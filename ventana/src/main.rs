@@ -3,11 +3,13 @@
 
 use enchufa_motor::{
     informe,
-    modelo::{Equipo, Hallazgo},
-    novedades, programas, reglas, textos, tr, vista,
+    modelo::{Equipo, Hallazgo, Hecho, Operacion, Resultado},
+    novedades, operaciones, programas, reglas, textos, tr, vista,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
+mod registro;
+use registro::Registro;
 use std::{
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -28,6 +30,14 @@ struct Pendiente(Mutex<Option<Update>>);
 #[derive(Default)]
 struct Comprobado(Mutex<Option<enchufa_acciones::Paquete>>);
 
+/// Instalador que ya se ha lanzado. Se guarda hasta saber cómo ha acabado: puede seguir trabajando.
+#[derive(Default)]
+struct Lanzado(Mutex<Option<enchufa_acciones::Paquete>>);
+
+fn ahora() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
 #[derive(Serialize)]
 struct Version {
     actual: String,
@@ -45,19 +55,22 @@ fn idioma(preferido: String) -> Value {
 }
 
 #[tauri::command]
-async fn revisar(dias: u32, ultima: State<'_, Ultima>) -> Result<Value, String> {
+async fn revisar(app: AppHandle, dias: u32, ultima: State<'_, Ultima>) -> Result<Value, String> {
     if !(1..=365).contains(&dias) {
         return Err(tr!("Los días van de 1 a 365"));
     }
     let (e, h) = tauri::async_runtime::spawn_blocking(move || {
-        let e = enchufa_sistema::leer(dias);
+        let mut e = enchufa_sistema::leer(dias);
+        let r = app.state::<Registro>();
+        r.comprobar(&e, &enchufa_sistema::estado().1, ahora());
+        e.operaciones = r.lista();
+        e.fuentes.extend(r.aviso());
         let h = reglas::diagnosticar(&e);
         (e, h)
     })
     .await
     .map_err(|_| tr!("La revisión se ha interrumpido"))?;
-    let ahora = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-    let v = vista::a_vista(&e, &h, dias, ahora);
+    let v = vista::a_vista(&e, &h, dias, ahora());
     *ultima.0.lock().map_err(|_| tr!("Error interno"))? = Some((e, h, dias));
     Ok(v)
 }
@@ -90,16 +103,75 @@ async fn comprobar_paquete(app: AppHandle, clave: String, listo: State<'_, Compr
     let p = tauri::async_runtime::spawn_blocking(move || enchufa_acciones::comprobar(c, &descargas, &taller))
         .await
         .map_err(|_| tr!("La comprobación se ha interrumpido"))??;
-    let v = json!({ "fichero": p.ficha.fichero, "firmante": p.ficha.firmante, "version": p.ficha.version, "origen": p.ficha.origen });
+    let v = json!({ "fichero": p.ficha.fichero, "firmante": p.ficha.firmante, "version": p.ficha.version, "origen": p.ficha.origen, "reinicio": enchufa_sistema::estado().1.windows });
     *listo.0.lock().map_err(|_| tr!("Error interno"))? = Some(p);
     Ok(v)
 }
 
-/// Lanza el instalador ya comprobado. Windows pide permiso y Enchufa espera a que termine.
+/// Lanza el instalador ya comprobado. Cada paso se apunta antes de dar el siguiente: si no se
+/// puede apuntar el primero, no se instala.
 #[tauri::command]
-async fn instalar_paquete(listo: State<'_, Comprobado>) -> Result<(), String> {
+async fn instalar_paquete(app: AppHandle, clave: String, listo: State<'_, Comprobado>) -> Result<(), String> {
+    let c = programas::conocido(&clave).ok_or_else(|| tr!("No conozco ese programa"))?;
     let p = listo.0.lock().map_err(|_| tr!("Error interno"))?.take().ok_or_else(|| tr!("Primero hay que comprobar el archivo"))?;
-    tauri::async_runtime::spawn_blocking(move || p.instalar()).await.map_err(|_| tr!("La instalación se ha interrumpido"))?
+    tauri::async_runtime::spawn_blocking(move || {
+        let (e, reinicio_antes) = enchufa_sistema::estado();
+        let (inicio, f) = (ahora(), p.ficha.clone());
+        let mut o = Operacion {
+            clave,
+            nombre: c.nombre.into(),
+            antes: programas::instalado(c, &e).map(|p| p.version.clone()).unwrap_or_default(),
+            esperada: f.version,
+            fichero: f.fichero,
+            firmante: f.firmante,
+            sha256: f.huella,
+            origen: f.origen,
+            inicio,
+            reinicio_antes,
+            ..Default::default()
+        };
+        o.anotar(inicio, Hecho::Comprobada);
+        let r = app.state::<Registro>();
+        r.abrir(o)?;
+        let fin = p.instalar(|| r.cambiar(inicio, |o| o.anotar(ahora(), Hecho::Permiso)));
+        let ya = ahora();
+        r.cambiar(inicio, |o| {
+            o.fin = Some(ya);
+            match &fin {
+                Ok(c) => {
+                    o.salida = *c;
+                    o.resultado = Resultado::Esperando;
+                    o.anotar(ya, Hecho::Cerrado(*c));
+                }
+                Err(m) => {
+                    o.resultado = Resultado::SinCambios;
+                    o.anotar(ya, Hecho::SinAbrir(m.clone()));
+                }
+            }
+        });
+        fin?;
+        *app.state::<Lanzado>().0.lock().map_err(|_| tr!("Error interno"))? = Some(p);
+        Ok(())
+    })
+    .await
+    .map_err(|_| tr!("La instalación se ha interrumpido"))?
+}
+
+/// Vuelve a mirar cómo van las instalaciones, sin revisar todo el equipo.
+#[tauri::command]
+async fn seguir(app: AppHandle) -> Result<Vec<Value>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let (e, reinicio) = enchufa_sistema::estado();
+        let r = app.state::<Registro>();
+        r.comprobar(&e, &reinicio, ahora());
+        let ops = r.lista();
+        if ops.iter().all(|o| matches!(o.resultado, Resultado::PideReinicio) || !o.abierta()) {
+            *app.state::<Lanzado>().0.lock().map_err(|_| tr!("Error interno"))? = None;
+        }
+        Ok(operaciones::a_vista(&ops))
+    })
+    .await
+    .map_err(|_| tr!("La comprobación se ha interrumpido"))?
 }
 
 #[tauri::command]
@@ -184,6 +256,15 @@ fn main() {
         .manage(Ultima::default())
         .manage(Pendiente::default())
         .manage(Comprobado::default())
+        .manage(Lanzado::default())
+        .setup(|app| {
+            let carpeta = app.path().app_local_data_dir().ok();
+            if let Some(c) = &carpeta {
+                enchufa_acciones::limpiar(&c.join("paquetes"));
+            }
+            app.manage(Registro::cargar(carpeta.map(|c| c.join("operaciones.json")), ahora()));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             idioma,
             revisar,
@@ -192,6 +273,7 @@ fn main() {
             comprobar_paquete,
             instalar_paquete,
             olvidar_paquete,
+            seguir,
             guardar_informe,
             buscar_version,
             instalar_version

@@ -2,7 +2,7 @@
 use crate::{
     informe,
     modelo::{Equipo, Hallazgo},
-    programas, usb,
+    operaciones, programas, seguridad, usb,
 };
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -27,6 +27,8 @@ pub fn a_vista(e: &Equipo, h: &[Hallazgo], dias: u32, ahora: i64) -> Value {
         "drivers": drivers.into_values().collect::<Vec<_>>(),
         "usb": usb::arbol(&e.dispositivos),
         "programas": programas::a_vista(e),
+        "seguridad": seguridad::a_vista(e),
+        "operaciones": operaciones::a_vista(&e.operaciones),
         "fuentes": e.fuentes,
     })
 }

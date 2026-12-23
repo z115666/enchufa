@@ -15,12 +15,15 @@
 </nav>
 <button class="btn" id="aviso-version" hidden></button>
 </header>
+<div class="tira" id="aviso-op" role="status" hidden><p><strong id="op-titulo"></strong> <span id="op-texto"></span></p><div class="botones"><button class="btn" id="op-ver" data-t>Ver los pasos</button><button class="btn alt" id="op-visto" data-t>Entendido</button></div></div>
 <main>
 <section data-panel="usb">
 <div class="say"><h1 id="titular" aria-live="polite" data-t>Reviso tu equipo</h1><button class="btn" id="revisar" data-t>Revisar otra vez</button></div>
 <div class="split"><div class="stage" id="stage"></div><aside class="side" id="detalle-usb" aria-live="polite"></aside></div>
 </section>
-<section data-panel="drv" hidden><div class="split"><div class="list" id="drivers"></div><aside class="side" id="detalle-drv" aria-live="polite"></aside></div></section>
+<section data-panel="drv" hidden>
+<div class="say"><div><h1 id="titular-drv"></h1><p id="sub-drv"></p></div></div>
+<div class="split"><div class="list" id="drivers"></div><aside class="side" id="detalle-drv" aria-live="polite"></aside></div></section>
 <section data-panel="dia" hidden>
 <div class="say"><h1 id="titular-dia"></h1></div>
 <div class="split"><div class="list ancho" id="diario"></div><aside class="side" id="detalle-dia" aria-live="polite"></aside></div>

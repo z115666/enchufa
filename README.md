@@ -4,7 +4,9 @@
 
 Revisa los drivers, los dispositivos USB y los registros de Windows, y explica qué falla, desde cuándo y quién puede arreglarlo.
 
-**Versión 0.4.** Todavía no instala drivers, no reinicia dispositivos y no borra nada. Lo único que ejecuta, y con tu permiso, es el instalador oficial de GIGABYTE Control Center después de comprobar su firma.
+**Versión 0.5.** Todavía no instala drivers, no reinicia dispositivos y no borra nada. Lo único que ejecuta, y con tu permiso, es el instalador oficial de GIGABYTE Control Center después de comprobar su firma.
+
+Compara tus drivers con los fallos de seguridad publicados y dice cuál conviene arreglar antes. Los detalles están en [docs/seguridad-cve.md](docs/seguridad-cve.md).
 
 Habla español e inglés: usa el idioma de Windows y se puede cambiar en Ajustes.
 
@@ -43,7 +45,7 @@ Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.
 
 ## English
 
-Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.4 doesn't install drivers yet**. The only thing it runs, with your permission, is the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. Test builds are attached to each green run of the [checks workflow](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml). Reports hide serial numbers.
+Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.5 doesn't install drivers yet**. The only thing it runs, with your permission, is the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. Test builds are attached to each green run of the [checks workflow](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml). Reports hide serial numbers.
 
 ## Licencia
 

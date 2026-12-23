@@ -112,20 +112,50 @@ function detalleUsb() {
   const x = delAparato(a), p = E.datos.usb.find(y => y.id === a.padre);
   c.replaceChildren(h('h2', {}, a.nombre), ...(x.length ? x.map(explica) : [h('p', {}, t('Responde bien y no he visto fallos en los últimos {0} días.', E.datos.dias))]), datos([t('Conectado a'), p ? p.nombre : t('El propio PC')], [t('Windows dice'), a.problema ? t('Código {0}', a.problema) : t('Funciona')]), h('p', { class: 'mut' }, t('La velocidad y la corriente llegan en la próxima versión.')));
 }
+const decimal = n => n.toLocaleString(LOCAL, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const claveSeg = r => (E.datos.programas || []).some(p => p.clave === r.clave) ? 'p:' + r.clave : 's:' + r.clave + r.nombre;
+const elegir = k => () => { E.drv = k; pintarDrivers(); };
+function cuadroSeguridad(S) {
+  const caja = h('section', { class: 'cuadro' });
+  for (const [g, titulo] of [['primero', t('Primero')], ['despues', t('Después')], ['aldia', t('Al día')]]) {
+    const l = S.lista.filter(r => r.grupo === g); if (!l.length) continue;
+    caja.append(h('h2', {}, titulo), ...l.map(r => h('button', { class: 'sw', 'aria-pressed': String(claveSeg(r) === E.drv), click: elegir(claveSeg(r)) },
+      h('svg', { width: 44, height: 56, viewBox: '0 0 44 56', 'aria-hidden': 'true' }, h('rect', { x: 2, y: 2, width: 40, height: 52, rx: 8, fill: 'var(--dev)', stroke: 'var(--hole)', 'stroke-width': 3 }), h('rect', { x: 13, y: 10, width: 18, height: 36, rx: 5, fill: 'var(--hole)' }), h('rect', { x: 10, y: g === 'aldia' ? 11 : 27, width: 24, height: 18, rx: 5, fill: { primero: 'var(--c-wa)', despues: '#f6c945', aldia: 'var(--c-ok)' }[g], stroke: 'var(--hole)', 'stroke-width': 3 })),
+      h('span', {}, h('strong', {}, r.nombre), h('small', {}, r.ataques ? t('Ya se usa en ataques') : t('Tienes la {0}', r.version))),
+      r.nota ? h('span', { class: 'nota' }, decimal(r.nota), h('small', {}, t('de 10'))) : null)));
+  }
+  if (S.sin.length) caja.append(h('button', { class: 'quieto', 'aria-pressed': String(E.drv === 's:sin'), click: elegir('s:sin') }, h('span', {}, t('Sin datos para comparar')), h('span', {}, String(S.sin.length))));
+  return caja;
+}
+function titularDrivers(S) {
+  const malos = S.lista.filter(r => r.grupo !== 'aldia'), dias = Math.floor((E.datos.ahora - S.fecha) / 86400);
+  $('titular-drv').textContent = malos.length > 1 ? t('{0} programas o drivers con fallos de seguridad. Empieza por {1}', mayuscula(cuantos(malos.length)), malos[0].nombre) : malos.length ? t('{0} tiene fallos de seguridad conocidos', malos[0].nombre) : S.lista.length ? t('Ningún fallo de seguridad conocido en lo que puedo comparar') : t('No tengo datos de seguridad para comparar tus drivers');
+  $('sub-drv').textContent = dias > 30 ? t('La lista de fallos es del {0}. Actualiza Enchufa para tener una más reciente.', corta(S.fecha)) : t('He comparado {0} con la lista de fallos del {1}. De otros {2} no tengo datos.', S.lista.length, corta(S.fecha), S.sin.length);
+}
+function detalleSeguridad(r) {
+  if (r.grupo === 'aldia') return [h('p', {}, t('Tu versión ya corrige los fallos publicados que conozco.')), datos([t('Tienes'), r.version], [t('Último aviso'), r.aviso + ', ' + mes(r.avisoFecha)]), h('p', { class: 'mut' }, r.clave === 'gcc' ? t('Sus módulos, como el de las luces, se actualizan aparte y todavía no puedo ver su versión.') : t('Al día no significa que no tenga fallos: significa que no conozco ninguno publicado para esa versión.'))];
+  const mas = r.total - r.fallos.length, quedan = Math.round(r.nota || 0);
+  return [h('p', {}, r.permite + ' ' + (r.ataques ? t('Va primero porque se ha usado en ataques reales, según CISA.') : t('No consta que se use en ataques.'))),
+    r.nota ? h('div', { class: 'grave' }, h('div', {}, h('span', { class: 'mut' }, t('Gravedad (CVSS)')), h('strong', {}, t('{0} de 10', decimal(r.nota)))), h('div', { class: 'escala', 'aria-hidden': 'true' }, ...Array.from({ length: 10 }, (_, i) => h('i', { class: i < quedan ? 'on' : '' })))) : null,
+    datos([t('Tienes'), r.version], [t('Corregido en'), r.corregida], [r.total === 1 ? t('Fallo') : t('Fallos'), r.fallos.join('\n') + (mas > 0 ? '\n' + t('y {0} más', mas) : '')], [t('Aviso'), r.avisos.join(', ')]),
+    h('div', {}, h('h3', {}, t('Qué hacer')), h('p', {}, r.que_hacer)),
+    h('p', { class: 'mut' }, t('La nota CVSS dice lo grave que es un fallo, no si te va a pasar. Por eso miro antes si alguien ya lo está usando.'))].filter(Boolean);
+}
 function pintarDrivers() {
   const D = E.datos.drivers, mal = d => E.datos.hallazgos.filter(x => x.dispositivo && x.dispositivo.toUpperCase() === d.id.toUpperCase());
   const N = E.nov, nuevos = N.lista.filter(n => !n.antigua), de = d => nuevos.find(n => n.dispositivo && n.dispositivo.toUpperCase() === d.id.toUpperCase());
-  const P = E.datos.programas || [], malos = P.filter(p => p.vulnerable);
+  const P = E.datos.programas || [], S = E.datos.seguridad; titularDrivers(S);
   const viejos = [...D].sort((a, b) => (a.fecha || 0) - (b.fecha || 0));
-  if (!D.some(d => d.id === E.drv) && !nuevos.some(n => 'n:' + n.titulo === E.drv) && !P.some(p => 'p:' + p.clave === E.drv)) E.drv = malos.length ? 'p:' + malos[0].clave : nuevos.length ? 'n:' + nuevos[0].titulo : ((viejos.find(d => mal(d).length) || viejos[0]) || {}).id;
+  if (!D.some(d => d.id === E.drv) && !nuevos.some(n => 'n:' + n.titulo === E.drv) && !S.lista.some(x => claveSeg(x) === E.drv) && !P.some(p => 'p:' + p.clave === E.drv) && !(E.drv === 's:sin' && S.sin.length)) E.drv = S.lista.length ? claveSeg(S.lista[0]) : nuevos.length ? 'n:' + nuevos[0].titulo : ((viejos.find(d => mal(d).length) || viejos[0]) || {}).id;
   const fila = d => h('button', { class: 'fila', 'aria-pressed': String(d.id === E.drv), click: () => { E.drv = d.id; pintarDrivers(); } }, h('strong', {}, d.nombre), h('span', { class: mal(d).length ? 're' : '' }, d.version), h('span', { class: 'mut' }, mes(d.fecha)));
   const filaNueva = n => h('button', { class: 'fila', 'aria-pressed': String('n:' + n.titulo === E.drv), click: () => { E.drv = 'n:' + n.titulo; pintarDrivers(); } }, h('strong', {}, n.nombre), h('span', {}, n.nueva || t('Versión nueva')), h('span', { class: 'mut' }, mes(n.fecha)));
   const wu = h('section', { class: 'grp', id: 'novedades' }, h('h2', { role: 'status' }, { no: t('Versiones nuevas'), busca: t('Busco versiones nuevas'), mal: t('No he podido buscar versiones nuevas'), ok: nuevos.length ? (nuevos.length === 1 ? t('Hay un driver nuevo') : t('Hay {0} drivers nuevos', nuevos.length)) : t('Windows Update no ofrece nada más nuevo') }[N.fase]), h('p', { class: 'mut' }, { no: '', busca: t('Pregunto a Windows Update. Suele tardar un minuto y puedes seguir usando la app.'), mal: N.error + '.', ok: nuevos.length ? t('Los ofrece Windows Update para tu equipo. Aún no los instalo yo.') : t('Algún fabricante puede tener uno más reciente en su web. Eso todavía no lo miro.') }[N.fase]), ...nuevos.map(filaNueva), N.fase === 'mal' ? h('button', { class: 'btn alt', click: buscarDrivers }, t('Buscar otra vez')) : null);
-  const filaPrograma = p => h('button', { class: 'fila', 'aria-pressed': String('p:' + p.clave === E.drv), click: () => { E.drv = 'p:' + p.clave; pintarDrivers(); } }, h('strong', {}, p.nombre), h('span', { class: p.vulnerable ? 're' : '' }, p.version), h('span', { class: p.vulnerable ? 're' : 'mut' }, p.vulnerable ? t('Con fallo') : ''));
-  const fab = P.length ? h('section', { class: 'grp' }, h('h2', {}, t('Programas del fabricante')), h('p', { class: 'mut' }, t('Los actualizo con el instalador de su web oficial, después de comprobar la firma.')), ...P.map(filaPrograma)) : null;
   const grupo = (titulo, n, l) => l.length ? h('section', { class: 'grp' }, h('h2', {}, titulo), h('p', { class: 'mut' }, n), ...l.map(fila)) : null;
-  const g = [grupo(t('Dan problemas'), t('Windows ha anotado fallos en estos dispositivos.'), viejos.filter(d => mal(d).length)), fab, wu, grupo(t('De otros fabricantes'), t('De más antiguo a más nuevo. Antiguo no significa desactualizado.'), viejos.filter(d => !mal(d).length && !de(d)))].filter(Boolean);
+  const g = [S.lista.length || S.sin.length ? cuadroSeguridad(S) : null, grupo(t('Dan problemas'), t('Windows ha anotado fallos en estos dispositivos.'), viejos.filter(d => mal(d).length)), wu, grupo(t('De otros fabricantes'), t('De más antiguo a más nuevo. Antiguo no significa desactualizado.'), viejos.filter(d => !mal(d).length && !de(d)))].filter(Boolean);
   $('drivers').replaceChildren(...(g.length ? g : [h('p', { class: 'vacio' }, t('Solo tienes drivers incluidos en Windows. Windows Update los mantiene al día.'))]));
+  if (E.drv === 's:sin') { $('detalle-drv').replaceChildren(h('h2', {}, t('Sin datos para comparar')), h('p', {}, t('Sus fabricantes no publican qué versiones están afectadas de una forma que yo pueda leer. No sé si están bien o mal, y prefiero decírtelo.')), h('ul', { class: 'sinlista mut' }, ...S.sin.map(n => h('li', {}, n)))); return; }
+  const seg = S.lista.find(x => 's:' + x.clave + x.nombre === E.drv);
+  if (seg) { $('detalle-drv').replaceChildren(h('h2', {}, seg.nombre), ...detalleSeguridad(seg)); return; }
   const pro = P.find(p => 'p:' + p.clave === E.drv);
   if (pro) { $('detalle-drv').replaceChildren(...detallePrograma(pro)); return; }
   const sel = nuevos.find(n => 'n:' + n.titulo === E.drv);
@@ -139,8 +169,12 @@ function pintarDiario() {
   const mios = H.filter(x => x.quien !== 'persona').length, tuyos = H.length - mios;
   const yo = mios === 1 ? t('una cosa podré arreglarla yo') : t('{0} cosas podré arreglarlas yo', cuantos(mios)), tu = tuyos === 1 ? t('una te toca a ti') : t('{0} te tocan a ti', cuantos(tuyos));
   $('titular-dia').textContent = mayuscula(!H.length ? (E.datos.incompleto ? t('No he visto fallos, pero no he podido leerlo todo') : t('Ni un fallo en {0} días', dias)) : mios && tuyos ? t('{0} y {1}', yo, tu) : mios ? yo : tu);
+  const hechas = ops().length ? h('section', { class: 'hechas' }, h('h2', {}, t('Lo que he instalado')), ...ops().map(o => h('button', { class: 'fila', 'aria-pressed': String(E.dia === o.id), click: () => { E.dia = o.id; pintarDiario(); } }, h('strong', {}, o.nombre), h('span', { class: ['sincambios', 'otraversion', 'falta', 'pidereinicio'].includes(o.resultado) ? 'or' : '' }, o.titulo), h('span', { class: 'mut' }, dia(o.id))))) : null;
+  const op = ops().find(o => o.id === E.dia) || (!H.length && ops()[0]);
+  const detalleOp = () => $('detalle-dia').replaceChildren(h('h2', {}, op.nombre), datos([t('Antes'), op.antes], [t('Esperada'), op.esperada]), ...rastro(op));
+  if (!H.length && op) { c.replaceChildren(hechas); detalleOp(); return; }
   if (!H.length) { c.replaceChildren(h('p', { class: 'vacio' }, t('Cuando Windows anote un fallo de un driver, un disco o un USB, aparecerá aquí con su fecha.'))); $('detalle-dia').replaceChildren(h('p', { class: 'mut' }, t('En Ajustes puedes ver qué registros he leído.'))); return; }
-  if (E.dia === null || E.dia >= H.length) E.dia = 0;
+  if (!op && (E.dia === null || E.dia >= H.length)) E.dia = 0;
   const marca = (k, m) => h('svg', { viewBox: '0 0 30 30', 'aria-hidden': 'true', x$: pc(m) }, h('path', { d: MARCA[k][0], fill: MARCA[k][1], stroke: MARCA[k][2], 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
   c.replaceChildren(h('div', { class: 'eje' }, h('span', {}, t('Qué ha pasado')), h('div', {}, h('span', {}, dia(t0)), h('span', {}, t('hoy')))), ...H.map((x, i) => {
     const m = x.momentos, hilo = h('span', { class: 'hilo' }, h('b', { x$: '0', w$: '100%', color$: 'var(--c-ok)' }));
@@ -148,9 +182,10 @@ function pintarDiario() {
     if (x.regla === 'dispositivo-con-problema') { const i0 = m.length ? m[0] : ahora - dias * 86400 * .03, b = h('b', { x$: pc(i0), color$: 'var(--c-wa)' }); b.style.right = '0'; hilo.append(b); if (!m.length) hilo.append(marca('f', i0)); }
     let ultimo = -99; const sep = 2.2; if (x.cambio) hilo.append(marca('c', x.cambio)); m.forEach(k => { const p = parseFloat(pc(k)); if (p - ultimo >= sep) { hilo.append(marca('f', k)); ultimo = p; } });
     return h('button', { class: 'lane', 'aria-pressed': String(i === E.dia), click: () => { E.dia = i; pintarDiario(); } }, h('span', {}, h('strong', {}, x.titulo), h('br'), h('small', { class: x.quien === 'persona' ? 'or' : 'mut' }, quien(x))), hilo);
-  }), h('p', { class: 'pie mut' }, h('span', {}, t('Rayo: Windows anotó un fallo')), h('span', {}, t('Enchufe: cambió el driver'))));
+  }), h('p', { class: 'pie mut' }, h('span', {}, t('Rayo: Windows anotó un fallo')), h('span', {}, t('Enchufe: cambió el driver'))), ...(hechas ? [hechas] : []));
+  if (op) { detalleOp(); return; }
   const x = H[E.dia], u = x.momentos.slice(-6).reverse();
-  $('detalle-dia').replaceChildren(h('h2', {}, x.titulo), h('p', {}, conFechas(x.explicacion)), h('div', {}, h('h3', {}, quien(x)), h('p', {}, x.que_hacer)), u.length ? h('div', {}, h('h3', {}, x.veces === 1 ? t('Una vez') : (x.veces > u.length ? t('{0} veces, las últimas:', x.veces) : t('{0} veces', x.veces))), h('ul', {}, ...u.map(m => h('li', { class: 'mut' }, fecha(m))))) : h('p', { class: 'mut' }, t('Ocurre ahora mismo; Windows no guarda desde cuándo.')), h('p', { class: 'mut' }, t('Esta versión explica, pero todavía no arregla nada.')));
+  $('detalle-dia').replaceChildren(h('h2', {}, x.titulo), h('p', {}, conFechas(x.explicacion)), h('div', {}, h('h3', {}, quien(x)), h('p', {}, x.que_hacer)), u.length ? h('div', {}, h('h3', {}, x.veces === 1 ? t('Una vez') : (x.veces > u.length ? t('{0} veces, las últimas:', x.veces) : t('{0} veces', x.veces))), h('ul', {}, ...u.map(m => h('li', { class: 'mut' }, fecha(m))))) : h('p', { class: 'mut' }, t('Ocurre ahora mismo; Windows no guarda desde cuándo.')), h('p', { class: 'mut' }, t('De momento explico cada fallo, pero no lo arreglo yo.')));
 }
 function titular() {
   const D = E.datos, mal = D.usb.filter(a => estado(a) !== 'ok').length, resto = D.hallazgos.filter(x => !x.dispositivo || !D.usb.some(a => suyo(a, x))).length;
@@ -162,29 +197,52 @@ function pintar() {
   document.querySelectorAll('[data-vista]').forEach(b => { if (b.dataset.vista === E.vista) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('revisar').disabled = E.ocupado; $('informe').disabled = !E.datos;
   if (E.vista === 'usb') pintarUsb();
+  avisoOp();
   if (!E.datos) return;
   if (E.vista === 'drv') pintarDrivers();
   if (E.vista === 'dia') pintarDiario();
   $('fuentes').replaceChildren(...E.datos.fuentes.map(f => h('li', {}, h('strong', {}, f.nombre), ': ', h('span', { class: f.aviso ? 'or' : 'mut' }, f.aviso || t('{0} registros', f.leidos)))));
 }
+const ops = () => (E.datos && E.datos.operaciones) || [];
+const rastro = o => [h('h3', {}, o.titulo), h('p', {}, o.texto), h('ol', { class: 'rastro' }, ...o.pasos.map(p => h('li', {}, h('span', { class: 'mut' }, fecha(p.cuando)), conFechas(p.texto)))), h('p', { class: 'mut huella' }, t('Huella SHA-256 del instalador: {0}', o.sha256))];
 function detallePrograma(p) {
   const { fase, ficha, error } = E.paq, bt = (texto, f, alt) => h('button', { class: alt ? 'btn alt' : 'btn', click: f }, texto);
   const pon = (fase, extra = {}) => { E.paq = { fase, ficha: null, error: '', ...extra }; if (E.vista === 'drv' && E.datos) pintarDrivers(); };
   const comprobar = async () => { pon('mira'); try { pon('listo', { ficha: await orden('comprobar_paquete', { clave: p.clave }) }); } catch (e) { pon('mal', { error: String(e) }); } };
   const instalar = async () => {
-    const antes = p.version; pon('instala', { ficha });
-    try { await orden('instalar_paquete'); } catch (e) { pon('mal', { error: String(e) }); return; }
-    await revisar(); const q = (E.datos.programas || []).find(x => x.clave === p.clave);
-    pon(q && q.version !== antes ? 'hecho' : 'igual', { error: antes });
+    pon('instala', { ficha });
+    try { await orden('instalar_paquete', { clave: p.clave }); } catch (e) { pon('mal', { error: String(e) }); await revisar(); return; }
+    pon('no'); await revisar(); seguir();
   };
   const olvidar = async () => { await orden('olvidar_paquete').catch(() => {}); pon('no'); };
-  const cab = [h('h2', {}, p.nombre), datos([t('Tienes'), p.version])];
+  const cab = [h('h2', {}, p.nombre)], ultima = ops().find(o => o.clave === p.clave), seg = E.datos.seguridad.lista.find(x => x.clave === p.clave);
   if (fase === 'mira') return [...cab, h('h3', { role: 'status' }, t('Compruebo el archivo')), h('p', {}, t('Miro de dónde viene, que nadie lo haya cambiado y que la firma sea del fabricante. Si es grande, tarda un minuto.'))];
-  if (fase === 'listo') return [...cab, h('h3', { role: 'status' }, t('El archivo es bueno. ¿Lo instalo?')), datos([t('Instalará'), ficha.version], [t('Archivo'), ficha.fichero], [t('Firmado por'), ficha.firmante], [t('Origen'), ficha.origen ? t('La web oficial') : t('Windows no lo anotó')]), h('p', {}, t('Se abrirá el instalador del fabricante y Windows te pedirá permiso. No aceptes actualizaciones de BIOS o firmware desde él.')), h('p', { class: 'mut' }, t('Es un programa, no un driver: no puedo guardar copia. Si no te convence, se quita desde Aplicaciones de Windows.')), h('div', { class: 'botones' }, bt(t('Instalar'), instalar), bt(t('No instalarlo'), olvidar, true))];
-  if (fase === 'instala') return [...cab, h('h3', { role: 'status' }, t('Sigue los pasos del instalador')), h('p', {}, t('Cuando termine y lo cierres, vuelvo a revisar el equipo.'))];
-  if (fase === 'hecho') return [...cab, h('h3', { role: 'status' }, t('Actualizado')), h('p', {}, t('Has pasado de la {0} a la {1}.', error, p.version) + ' ' + (p.vulnerable ? t('Sigue teniendo el fallo.') : t('Ya no tiene el fallo.')))];
-  const nota = fase === 'mal' ? [h('h3', { role: 'status', class: 're' }, t('No lo instalo')), h('p', {}, error + '.')] : fase === 'igual' ? [h('h3', { role: 'status' }, t('La versión no ha cambiado')), h('p', {}, t('Quizá cancelaste el instalador o te pide reiniciar el PC. Reinicia y pulsa «Revisar otra vez».'))] : [h('p', {}, p.vulnerable ? p.aviso + ' ' + t('Está corregido desde la {0}.', p.segura) : p.vulnerable === false ? t('Tu versión no tiene fallos graves que yo conozca.') : t('No entiendo su número de versión, así que no sé si tiene el fallo.'))];
-  return [...cab, ...nota, h('ol', { class: 'pasos' }, h('li', {}, t('Abre {0} y descarga el programa completo.', p.web)), h('li', {}, t('Déjalo en Descargas, sin abrirlo.')), h('li', {}, t('Pulsa «Comprobar la descarga».'))), h('div', { class: 'botones' }, bt(t('Comprobar la descarga'), comprobar), bt(t('Abrir {0}', p.web), () => orden('abrir_web', { clave: p.clave }).catch(e => pon('mal', { error: String(e) })), true))];
+  if (fase === 'listo') return [...cab, h('h3', { role: 'status' }, t('El archivo es bueno. ¿Lo instalo?')), datos([t('Tienes'), p.version], [t('Instalará'), ficha.version], [t('Archivo'), ficha.fichero], [t('Firmado por'), ficha.firmante], [t('Origen'), ficha.origen ? t('La web oficial') : t('Windows no lo anotó')]),
+    ficha.reinicio ? h('p', { class: 'or' }, t('Windows ya tiene un reinicio pendiente de antes. Es mejor que reinicies primero y después instales.')) : h('p', {}, h('strong', {}, t('Puede pedirte reiniciar.')), ' ', t('Guarda tu trabajo antes de seguir.')),
+    h('p', {}, t('Se abrirá el instalador del fabricante y Windows te pedirá permiso. No aceptes actualizaciones de BIOS o firmware desde él.')), h('p', {}, t('Apuntaré cada paso y comprobaré la versión al terminar, también si hay que reiniciar.')), h('p', { class: 'mut' }, t('Es un programa, no un driver: no puedo guardar copia. Si no te convence, se quita desde Aplicaciones de Windows.')), h('div', { class: 'botones' }, bt(t('Instalar'), instalar), bt(t('No instalarlo'), olvidar, true))];
+  if (fase === 'instala') return [...cab, h('h3', { role: 'status' }, t('Sigue los pasos del instalador')), h('p', {}, t('Cuando se cierre, compruebo si la versión ha cambiado.'))];
+  if (ultima && ultima.abierta) return [...cab, datos([t('Tienes'), p.version], [t('Instalará'), ultima.esperada]), ...rastro(ultima)];
+  const nota = fase === 'mal' ? [h('h3', { role: 'status', class: 're' }, t('No lo instalo')), h('p', {}, error + '.')] : seg ? detalleSeguridad(seg) : [datos([t('Tienes'), p.version]), h('p', {}, t('No entiendo su número de versión, así que no sé si tiene fallos.'))];
+  return [...cab, ...nota, h('h3', {}, t('Para actualizarlo')), h('ol', { class: 'pasos' }, h('li', {}, t('Abre {0} y descarga el programa completo.', p.web)), h('li', {}, t('Déjalo en Descargas, sin abrirlo.')), h('li', {}, t('Pulsa «Comprobar la descarga».'))), h('div', { class: 'botones' }, bt(t('Comprobar la descarga'), comprobar), bt(t('Abrir {0}', p.web), () => orden('abrir_web', { clave: p.clave }).catch(e => pon('mal', { error: String(e) })), true)), ...(ultima ? [h('h3', {}, t('Última instalación')), ...rastro(ultima)] : [])];
+}
+// Un aviso por resultado: vuelve a salir si el resultado cambia, no cada vez que se abre la app.
+const marcaOp = o => o.id + o.resultado;
+function avisoOp() {
+  const o = ops()[0], ver = o && !['enmarcha', 'esperando'].includes(o.resultado) && leer('op') !== marcaOp(o);
+  $('aviso-op').hidden = !ver; if (!ver) return;
+  $('op-titulo').textContent = o.nombre + ': ' + o.titulo + '.'; $('op-texto').textContent = o.texto;
+}
+let siguiendo = false;
+async function seguir() {
+  if (siguiendo) return; siguiendo = true;
+  try {
+    while (ops().some(o => ['enmarcha', 'esperando'].includes(o.resultado))) {
+      await new Promise(r => setTimeout(r, 5000));
+      const antes = JSON.stringify(ops()); E.datos.operaciones = await orden('seguir');
+      if (JSON.stringify(ops()) !== antes) { if (ops().every(o => !['enmarcha', 'esperando'].includes(o.resultado))) await revisar(); else pintar(); }
+    }
+  } catch { /* La próxima revisión lo vuelve a mirar. */ }
+  siguiendo = false;
 }
 async function buscarDrivers() {
   if (E.nov.fase === 'busca') return;
@@ -202,7 +260,7 @@ async function revisar() {
     E.datos = d; if (!d.usb.some(a => a.id === E.usb)) E.usb = ((d.usb.find(a => estado(a) !== 'ok') || d.usb[0]) || {}).id || null;
     titular();
   } catch (e) { $('titular').textContent = t('No he podido revisar el equipo. {0}', String(e)); }
-  clearInterval(paseo); E.ocupado = false; pintar(); if (E.datos) buscarDrivers();
+  clearInterval(paseo); E.ocupado = false; pintar(); if (E.datos) { buscarDrivers(); seguir(); }
 }
 const V = { hay: null };
 function version(titulo, d, boton, p = 0) { $('v-titulo').textContent = titulo; $('v-texto').textContent = d; $('v-boton').hidden = !boton; if (boton) $('v-boton').textContent = boton; $('v-barra').style.width = p + '%'; }
@@ -225,6 +283,8 @@ document.querySelectorAll('[data-vista]').forEach(b => b.addEventListener('click
 $('revisar').addEventListener('click', revisar);
 $('v-boton').addEventListener('click', () => V.hay ? instalar() : buscar(false));
 $('aviso-version').addEventListener('click', () => { E.vista = 'cfg'; pintar(); });
+$('op-ver').addEventListener('click', () => { const o = ops()[0]; if (!o) return; E.vista = 'dia'; E.dia = o.id; pintar(); });
+$('op-visto').addEventListener('click', () => { const o = ops()[0]; if (o) guardar('op', marcaOp(o)); avisoOp(); });
 $('informe').addEventListener('click', async () => { try { $('informe-dicho').textContent = t('Guardado en Descargas: {0}', await orden('guardar_informe')); } catch (e) { $('informe-dicho').textContent = String(e); } });
 const HTML = [...document.querySelectorAll('[data-t]')].map(e => [e, e.textContent]), ARIA = [...document.querySelectorAll('[data-t-aria]')].map(e => [e, e.getAttribute('aria-label')]);
 async function idioma(preferido) {

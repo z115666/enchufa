@@ -4,9 +4,10 @@ use enchufa_motor::{
     tr,
 };
 use enchufa_sistema::version_fichero;
+use sha2::{Digest, Sha256};
 use std::{
     fs::File,
-    io::{Read, Write},
+    io::{Read, Seek, Write},
     os::windows::{ffi::OsStrExt, fs::OpenOptionsExt, io::AsRawHandle},
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
@@ -17,7 +18,7 @@ use windows_sys::Win32::{
         Cryptography::{szOID_ORGANIZATION_NAME, CertGetNameStringW, CERT_NAME_ATTR_TYPE},
         WinTrust::*,
     },
-    System::Threading::{WaitForSingleObject, INFINITE},
+    System::Threading::{GetExitCodeProcess, WaitForSingleObject, INFINITE},
     UI::{
         Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW},
         WindowsAndMessaging::SW_SHOWNORMAL,
@@ -93,6 +94,19 @@ fn organizacion(estado: HANDLE) -> Option<String> {
     }
 }
 
+fn huella(f: &File) -> Result<String, String> {
+    let (mut f, mut h, mut b) = (f, Sha256::new(), vec![0u8; 1 << 20]);
+    let mal = |e| tr!("No puedo abrir el archivo: {0}", e);
+    f.rewind().map_err(mal)?;
+    loop {
+        match f.read(&mut b).map_err(mal)? {
+            0 => break,
+            n => h.update(&b[..n]),
+        }
+    }
+    Ok(h.finalize().iter().map(|x| format!("{x:02x}")).collect())
+}
+
 /// Instalador ya comprobado. Mientras exista, su fichero está bloqueado contra cambios.
 pub struct Paquete {
     pub ficha: Ficha,
@@ -161,6 +175,7 @@ pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquet
             fichero: nombre,
             firmante: String::new(),
             version: String::new(),
+            huella: String::new(),
             origen,
         },
         ruta,
@@ -181,6 +196,7 @@ pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquet
         return Err(tr!("Es la versión {0}, que tiene el fallo grave. Descarga una más nueva", version));
     }
     p.ficha.version = version;
+    p.ficha.huella = p.bloqueo.as_ref().map(huella).transpose()?.unwrap_or_default();
     Ok(p)
 }
 
@@ -206,17 +222,24 @@ fn lanzar(verbo: &str, que: &Path) -> Result<HANDLE, String> {
 }
 
 impl Paquete {
-    /// Lanza el instalador, que pide permiso con el aviso de Windows, y espera a que termine.
-    pub fn instalar(self) -> Result<(), String> {
+    /// Lanza el instalador, que pide permiso con el aviso de Windows, y espera a que se cierre.
+    /// Devuelve su código de salida. El fichero sigue ahí y bloqueado: algunos instaladores
+    /// continúan desde otro proceso, así que solo se borra al soltar el paquete.
+    pub fn instalar(&self, abierto: impl FnOnce()) -> Result<Option<u32>, String> {
         let h = lanzar("runas", &self.ruta)?;
-        if !h.is_null() {
-            // SAFETY: `h` es el proceso recién creado; se cierra una sola vez.
-            unsafe {
-                WaitForSingleObject(h, INFINITE);
-                CloseHandle(h);
-            }
+        abierto();
+        if h.is_null() {
+            return Ok(None);
         }
-        Ok(())
+        let mut c = 0;
+        // SAFETY: `h` es el proceso recién creado; se cierra una sola vez.
+        let bien = unsafe {
+            WaitForSingleObject(h, INFINITE);
+            let b = GetExitCodeProcess(h, &mut c);
+            CloseHandle(h);
+            b
+        };
+        Ok((bien != 0).then_some(c))
     }
 }
 
@@ -290,6 +313,36 @@ mod pruebas {
         std::fs::write(d.join("GCC_1.exe:Zone.Identifier"), "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://malo.es/GCC_1.exe\r\n").expect("origen");
         let r = comprobar(&CONOCIDOS[0], &d, &d).map(|p| p.ficha.clone());
         assert!(r.is_err_and(|e| e.contains("malo.es")));
+    }
+    /// Solo en la CI: en un equipo normal saldría el aviso de permisos de Windows.
+    #[test]
+    fn lanza_avisa_y_devuelve_el_codigo() {
+        if std::env::var_os("CI").is_none() {
+            return;
+        }
+        for (programa, codigo) in [("whoami.exe", 0), ("where.exe", 2)] {
+            let p = Paquete {
+                ficha: Ficha {
+                    fichero: String::new(),
+                    firmante: String::new(),
+                    version: String::new(),
+                    huella: String::new(),
+                    origen: None,
+                },
+                ruta: Path::new(r"C:\Windows\System32").join(programa),
+                bloqueo: None,
+                carpeta: None,
+            };
+            let mut abierto = false;
+            assert_eq!(p.instalar(|| abierto = true), Ok(Some(codigo)), "{programa}");
+            assert!(abierto);
+        }
+    }
+    #[test]
+    fn calcula_la_huella() {
+        let p = carpeta("huella").join("x.bin");
+        std::fs::write(&p, b"abc").expect("escribir");
+        assert_eq!(huella(&bloquear(&p).expect("abrir")).as_deref(), Ok("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
     }
     #[test]
     fn mientras_se_comprueba_nadie_lo_cambia() {

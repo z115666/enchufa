@@ -153,6 +153,7 @@ mod pruebas {
             }
             Ok(None) => println!("AVISO: no hay ninguna actualización pequeña; no se ha probado la descarga"),
             Err(e) => println!("AVISO: Windows Update no responde aquí: {e}"),
-        }
+        };
+        // El punto y coma importa: suelta las interfaces antes de cerrar COM.
     }
 }

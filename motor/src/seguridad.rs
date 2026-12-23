@@ -88,6 +88,15 @@ fn instalados(e: &Equipo) -> Vec<Instalado<'_>> {
             fecha: None,
         });
     }
+    if let Some(p) = programas::modulo_instalado(&programas::CONOCIDOS[0], "MBStorage", e) {
+        v.push(Instalado {
+            clave: "gccalmacen",
+            nombre: "GIGABYTE Storage Library",
+            version: legible(&p.version),
+            cruda: &p.version,
+            fecha: None,
+        });
+    }
     // APP Center es el antecesor de Control Center. Escribe su versión como B19.0227.1.
     if let Some(p) = e.programas.iter().find(|p| p.nombre.eq_ignore_ascii_case("APP Center")) {
         v.push(Instalado {
@@ -144,6 +153,7 @@ fn que_hacer(clave: &str, corregida: &str) -> String {
     match clave {
         "geforce" => tr!("Instala la {0} o una posterior desde nvidia.com o desde NVIDIA App.", corregida),
         "appcenter" => tr!("Quítalo desde Aplicaciones de Windows. Lo sustituye GIGABYTE Control Center."),
+        "gccalmacen" => tr!("Se actualiza con el paquete completo de GIGABYTE Control Center, a la {0} o a una posterior.", corregida),
         _ => tr!("Actualízalo a la {0} o a una posterior.", corregida),
     }
 }
@@ -322,6 +332,12 @@ mod pruebas {
         // El fallo de los ataques acaba en la 1.05.21: más tarde solo queda el otro, que no tiene nota.
         let v = uno(&prog("APP Center", "B18.1101.1"));
         assert_eq!((v["grupo"].as_str(), v["nota"].as_f64(), v["total"].as_u64()), (Some("despues"), None, Some(1)));
+    }
+    #[test]
+    fn mira_el_modulo_de_almacenamiento() {
+        let v = uno(&prog("GIGABYTE Storage Library", "26.02.10.01"));
+        assert_eq!((v["fallos"][0].as_str(), v["corregida"].as_str()), (Some("CVE-2026-9492"), Some("26.06.03.01")));
+        assert_eq!(uno(&prog("GIGABYTE Storage Library", "26.12.02.01"))["grupo"], "aldia");
     }
     #[test]
     fn un_equipo_al_dia() {

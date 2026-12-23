@@ -2,8 +2,8 @@
 //! prueba nada: la operación solo está hecha cuando Windows enseña la versión esperada.
 use crate::{
     fecha,
-    modelo::{Equipo, Hecho, Operacion, Reinicio, Resultado},
-    programas::{anterior, conocido, instalado},
+    modelo::{Equipo, Hecho, Modulo, Operacion, Reinicio, Resultado},
+    programas::{anterior, conocido, instalado, modulo_instalado},
     tr,
 };
 use serde_json::{json, Value};
@@ -38,18 +38,29 @@ pub fn comprobar(ops: &mut [Operacion], e: &Equipo, r: &Reinicio, ahora: i64) ->
         if reiniciado && o.pasos.iter().all(|p| p.1 != Hecho::Reiniciado) {
             o.anotar(r.arranque, Hecho::Reiniciado);
         }
-        let nuevo = match version.as_deref() {
-            Some(v) if anterior(v, &o.esperada) == Some(false) => Resultado::Hecha,
-            Some(v) if v != o.antes => Resultado::OtraVersion,
-            None if !o.antes.is_empty() => Resultado::Falta,
-            _ if reiniciado => Resultado::SinCambios,
-            _ => match o.fin {
-                None if ahora - o.inicio < 2 * MARGEN => Resultado::EnMarcha,
-                None => Resultado::SinCambios,
-                Some(_) if pide(o, r) => Resultado::PideReinicio,
-                Some(f) if ahora - f < MARGEN => Resultado::Esperando,
-                Some(_) => Resultado::SinCambios,
-            },
+        let hay = |m: &Modulo| modulo_instalado(c, &m.nombre, e).map(|p| p.version.as_str());
+        let listos = o.modulos.iter().filter(|m| hay(m).is_some_and(|v| anterior(v, &m.esperada) == Some(false))).count();
+        let cambio = o.modulos.iter().any(|m| hay(m) != Some(&m.antes)) || version.as_deref().is_some_and(|v| v != o.antes);
+        let hecha = if o.modulos.is_empty() {
+            version.as_deref().is_some_and(|v| anterior(v, &o.esperada) == Some(false))
+        } else {
+            listos == o.modulos.len()
+        };
+        // Lo que se dice cuando ya no queda nada que esperar.
+        let final_ = match cambio {
+            true => Resultado::Parcial,
+            false if o.modulos.is_empty() => Resultado::SinConfirmar,
+            false => Resultado::SinCambios,
+        };
+        let nuevo = match o.fin {
+            _ if version.is_none() && !o.antes.is_empty() => Resultado::Falta,
+            // Mientras el instalador sigue abierto puede quedar trabajo, aunque la versión ya haya cambiado.
+            None if !reiniciado && ahora - o.inicio < 2 * MARGEN => Resultado::EnMarcha,
+            _ if hecha => Resultado::Hecha,
+            _ if reiniciado || o.pasos.iter().any(|p| matches!(p.1, Hecho::SinAbrir(_))) => final_,
+            Some(_) if pide(o, r) => Resultado::PideReinicio,
+            Some(f) if ahora - f < MARGEN => Resultado::Esperando,
+            _ => final_,
         };
         if nuevo == o.resultado {
             continue;
@@ -57,7 +68,12 @@ pub fn comprobar(ops: &mut [Operacion], e: &Equipo, r: &Reinicio, ahora: i64) ->
         o.resultado = nuevo;
         match nuevo {
             Resultado::PideReinicio => o.anotar(ahora, Hecho::PideReinicio),
-            Resultado::Hecha | Resultado::OtraVersion | Resultado::SinCambios | Resultado::Falta => o.anotar(ahora, Hecho::Comprobado(version.unwrap_or_default())),
+            Resultado::Hecha | Resultado::Parcial | Resultado::SinCambios | Resultado::SinConfirmar | Resultado::Falta => {
+                o.anotar(ahora, Hecho::Comprobado(version.unwrap_or_default()));
+                if !o.modulos.is_empty() {
+                    o.anotar(ahora, Hecho::Modulos(listos, o.modulos.len()));
+                }
+            }
             Resultado::EnMarcha | Resultado::Esperando => {}
         }
     }
@@ -90,9 +106,13 @@ fn resumen(o: &Operacion) -> (String, String) {
             tr!("Guarda tu trabajo y usa Reiniciar, no Apagar: con el inicio rápido, apagar no termina la instalación. Al abrir Enchufa después, comprobaré la versión."),
         ),
         Resultado::Hecha => (tr!("Hecho y comprobado"), tr!("Windows confirma que tienes la versión nueva.")),
-        Resultado::OtraVersion => (
-            tr!("Ha cambiado, pero no a la versión esperada"),
-            tr!("Esperaba la {0}. Comprueba si el instalador te dejó elegir otra cosa.", o.esperada),
+        Resultado::Parcial => (
+            tr!("Se ha instalado a medias"),
+            tr!("Unos módulos han cambiado y otros no. Vuelve a comprobar la descarga para ver cuáles faltan."),
+        ),
+        Resultado::SinConfirmar => (
+            tr!("No puedo confirmarlo"),
+            tr!("No sé qué versión traía dentro el paquete. Pulsa «Comprobar la descarga» y lo comparo módulo a módulo."),
         ),
         Resultado::SinCambios => (
             tr!("No se ha instalado"),
@@ -115,6 +135,7 @@ fn paso(h: &Hecho, o: &Operacion) -> String {
         Hecho::Reiniciado => tr!("El PC se reinició"),
         Hecho::Comprobado(v) if v.is_empty() => tr!("Comprobé la versión: no aparece instalado"),
         Hecho::Comprobado(v) => tr!("Comprobé la versión: {0}", v),
+        Hecho::Modulos(a, b) => tr!("Comprobé los módulos: {0} de {1} al día", a, b),
     }
 }
 
@@ -181,9 +202,43 @@ mod pruebas {
         let o = tras(op(), &pc("26.12.14.01"), &r(T - 999), T + 61);
         assert_eq!((o.resultado, o.pasos.last().map(|p| p.1.clone())), (Resultado::Hecha, Some(Hecho::Comprobado("26.12.14.01".into()))));
         assert_eq!(tras(op(), &pc("26.11.17.01"), &r(T - 999), T + 61).resultado, Resultado::Esperando);
-        assert_eq!(tras(op(), &pc("26.11.17.01"), &r(T - 999), T + 61 + MARGEN).resultado, Resultado::SinCambios);
-        assert_eq!(tras(op(), &pc("26.11.30.1"), &r(T - 999), T + 61).resultado, Resultado::OtraVersion);
+        assert_eq!(tras(op(), &pc("26.11.17.01"), &r(T - 999), T + 61 + MARGEN).resultado, Resultado::SinConfirmar);
+        assert_eq!(tras(op(), &pc("26.11.30.1"), &r(T - 999), T + 61 + MARGEN).resultado, Resultado::Parcial);
         assert_eq!(tras(op(), &Equipo::default(), &r(T - 999), T + 61).resultado, Resultado::Falta);
+    }
+    #[test]
+    fn el_numero_del_paquete_no_es_el_del_programa() {
+        let m = |n: &str, a: &str, e: &str| Modulo {
+            nombre: n.into(),
+            antes: a.into(),
+            esperada: e.into(),
+        };
+        let mut o = op();
+        o.antes = "26.05.01.01".into();
+        o.esperada = "26.11.17.01".into();
+        o.modulos = vec![m("GIGABYTE Control Center", "26.05.01.01", "26.11.17.01"), m("MBStorage", "26.02.10.01", "26.12.02.01")];
+        let mut e = pc("26.05.01.01");
+        let almacen = |v: &str| Programa {
+            nombre: "GIGABYTE Storage Library".into(),
+            version: v.into(),
+        };
+        e.programas.push(almacen("26.02.10.01"));
+        let tarde = T + 61 + MARGEN;
+        assert_eq!(tras(o.clone(), &e, &r(T - 999), tarde).resultado, Resultado::SinCambios);
+        e.programas[0].version = "26.11.17.01".into();
+        assert_eq!(tras(o.clone(), &e, &r(T - 999), T + 61).resultado, Resultado::Esperando);
+        let v = tras(o.clone(), &e, &r(T - 999), tarde);
+        assert_eq!((v.resultado, v.pasos.last().map(|p| p.1.clone())), (Resultado::Parcial, Some(Hecho::Modulos(1, 2))));
+        e.programas[1] = almacen("26.12.02.01");
+        assert_eq!(tras(o, &e, &r(T - 999), T + 61).resultado, Resultado::Hecha);
+    }
+    #[test]
+    fn un_registro_de_la_0_5_0_se_lee_y_no_miente() {
+        let viejo = r#"[{"clave":"gcc","nombre":"GIGABYTE Control Center","antes":"26.11.17.01","esperada":"26.12.14.1","fichero":"x","firmante":"x","sha256":"x","origen":null,"inicio":1800000000,"fin":1800000060,"salida":0,"reinicio_antes":{"windows":false,"ficheros":0,"arranque":1},"resultado":"sincambios","pasos":[[1800000000,"comprobada"],[1800000060,{"cerrado":0}]]}]"#;
+        let mut v = leer(viejo).expect("se lee");
+        assert!(comprobar(&mut v, &pc("26.11.17.01"), &r(T - 999), T + 61 + MARGEN));
+        assert_eq!(v[0].resultado, Resultado::SinConfirmar);
+        assert!(leer(&viejo.replace("sincambios", "otraversion")).is_some_and(|v| v[0].resultado == Resultado::Parcial));
     }
     #[test]
     fn sabe_cuando_falta_reiniciar() {
@@ -213,14 +268,14 @@ mod pruebas {
         let pasos: Vec<_> = bien[0].pasos.iter().map(|p| p.1.clone()).collect();
         assert_eq!(pasos, [Hecho::PideReinicio, Hecho::Reiniciado, Hecho::Comprobado("26.12.14.01".into())]);
         assert!(comprobar(&mut v, &pc("26.11.17.01"), &r(T + 500), T + 600));
-        assert_eq!(v[0].resultado, Resultado::SinCambios);
+        assert_eq!(v[0].resultado, Resultado::SinConfirmar);
     }
     #[test]
     fn si_enchufa_se_cierra_a_medias_no_se_queda_en_marcha() {
         let mut o = op();
         (o.fin, o.salida) = (None, None);
         assert_eq!(tras(o.clone(), &pc("26.11.17.01"), &r(T - 999), T + 60).resultado, Resultado::EnMarcha);
-        assert_eq!(tras(o.clone(), &pc("26.11.17.01"), &r(T - 999), T + 9999).resultado, Resultado::SinCambios);
+        assert_eq!(tras(o.clone(), &pc("26.11.17.01"), &r(T - 999), T + 9999).resultado, Resultado::SinConfirmar);
         assert_eq!(tras(o, &pc("26.12.14.01"), &r(T + 100), T + 200).resultado, Resultado::Hecha);
     }
     #[test]

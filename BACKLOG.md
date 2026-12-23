@@ -110,7 +110,8 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 
 ### Trazabilidad ([docs/trazabilidad.md](docs/trazabilidad.md))
 - [x] Aviso de reinicio, registro de cada paso y comprobación de la versión, también tras reiniciar (0.5.0)
-- [ ] Probar en el PC de Alberto la actualización de GIGABYTE Control Center con la 0.5.0, hasta «Hecho y comprobado»
+- [x] Prueba en el PC de Alberto: descubre que el número del paquete no es el del programa. Comparación por módulos (0.5.1)
+- [ ] Ver «Hecho y comprobado» en una actualización real, con la próxima versión de GIGABYTE Control Center
 - [ ] Comprobar tras reiniciar aunque no se abra Enchufa
 
 ### Prioridad de seguridad ([docs/seguridad-cve.md](docs/seguridad-cve.md))
@@ -118,7 +119,7 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Revisar las condiciones de uso de los boletines de NVIDIA y de los registros CVE antes de vender
 - [ ] Añadir fabricantes: AMD, Realtek, MediaTek, Intel
 - [ ] Tarea diaria que reúne CISA, NVIDIA y avisos de fabricantes en una lista firmada
-- [ ] Ver la versión de los módulos de GIGABYTE Control Center
+- [x] Módulo de almacenamiento de GIGABYTE Control Center y su CVE (0.5.1)
 
 ### Sprint 6: publicación (v1.0)
 - [ ] Consultar a Microsoft si admite una app que instala drivers de terceros ([docs/tienda.md](docs/tienda.md))
@@ -138,7 +139,7 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Enviar cada versión a Microsoft Defender para su análisis
 - [ ] Generar la clave de firma de las actualizaciones y guardar sus dos secretos en GitHub (Alberto)
 - [x] Probar la 0.4.0 en el PC de Alberto: instalada, y acepta el instalador firmado de GIGABYTE Control Center
-- [ ] Averiguar por qué GIGABYTE Control Center sigue en la 26.11.17.01 tras lanzar el instalador de la 26.12.14.01
+- [x] GIGABYTE Control Center seguía en la 26.11.17.01 porque es la que trae el paquete 26.12.14.01
 - [ ] Instalador firmado, actualización de la app y README en español e inglés
 - [ ] QA en al menos dos equipos y comprobación con AVG
 

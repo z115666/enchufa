@@ -133,7 +133,7 @@ function titularDrivers(S) {
   $('sub-drv').textContent = dias > 30 ? t('La lista de fallos es del {0}. Actualiza Enchufa para tener una más reciente.', corta(S.fecha)) : t('He comparado {0} con la lista de fallos del {1}. De otros {2} no tengo datos.', S.lista.length, corta(S.fecha), S.sin.length);
 }
 function detalleSeguridad(r) {
-  if (r.grupo === 'aldia') return [h('p', {}, t('Tu versión ya corrige los fallos publicados que conozco.')), datos([t('Tienes'), r.version], [t('Último aviso'), r.aviso + ', ' + mes(r.avisoFecha)]), h('p', { class: 'mut' }, r.clave === 'gcc' ? t('Sus módulos, como el de las luces, se actualizan aparte y todavía no puedo ver su versión.') : t('Al día no significa que no tenga fallos: significa que no conozco ninguno publicado para esa versión.'))];
+  if (r.grupo === 'aldia') return [h('p', {}, t('Tu versión ya corrige los fallos publicados que conozco.')), datos([t('Tienes'), r.version], [t('Último aviso'), r.aviso + ', ' + mes(r.avisoFecha)]), h('p', { class: 'mut' }, t('Al día no significa que no tenga fallos: significa que no conozco ninguno publicado para esa versión.'))];
   const mas = r.total - r.fallos.length, quedan = Math.round(r.nota || 0);
   return [h('p', {}, r.permite + ' ' + (r.ataques ? t('Va primero porque se ha usado en ataques reales, según CISA.') : t('No consta que se use en ataques.'))),
     r.nota ? h('div', { class: 'grave' }, h('div', {}, h('span', { class: 'mut' }, t('Gravedad (CVSS)')), h('strong', {}, t('{0} de 10', decimal(r.nota)))), h('div', { class: 'escala', 'aria-hidden': 'true' }, ...Array.from({ length: 10 }, (_, i) => h('i', { class: i < quedan ? 'on' : '' })))) : null,
@@ -169,7 +169,7 @@ function pintarDiario() {
   const mios = H.filter(x => x.quien !== 'persona').length, tuyos = H.length - mios;
   const yo = mios === 1 ? t('una cosa podré arreglarla yo') : t('{0} cosas podré arreglarlas yo', cuantos(mios)), tu = tuyos === 1 ? t('una te toca a ti') : t('{0} te tocan a ti', cuantos(tuyos));
   $('titular-dia').textContent = mayuscula(!H.length ? (E.datos.incompleto ? t('No he visto fallos, pero no he podido leerlo todo') : t('Ni un fallo en {0} días', dias)) : mios && tuyos ? t('{0} y {1}', yo, tu) : mios ? yo : tu);
-  const hechas = ops().length ? h('section', { class: 'hechas' }, h('h2', {}, t('Lo que he instalado')), ...ops().map(o => h('button', { class: 'fila', 'aria-pressed': String(E.dia === o.id), click: () => { E.dia = o.id; pintarDiario(); } }, h('strong', {}, o.nombre), h('span', { class: ['sincambios', 'otraversion', 'falta', 'pidereinicio'].includes(o.resultado) ? 'or' : '' }, o.titulo), h('span', { class: 'mut' }, dia(o.id))))) : null;
+  const hechas = ops().length ? h('section', { class: 'hechas' }, h('h2', {}, t('Lo que he instalado')), ...ops().map(o => h('button', { class: 'fila', 'aria-pressed': String(E.dia === o.id), click: () => { E.dia = o.id; pintarDiario(); } }, h('strong', {}, o.nombre), h('span', { class: ['sincambios', 'parcial', 'sinconfirmar', 'falta', 'pidereinicio'].includes(o.resultado) ? 'or' : '' }, o.titulo), h('span', { class: 'mut' }, dia(o.id))))) : null;
   const op = ops().find(o => o.id === E.dia) || (!H.length && ops()[0]);
   const detalleOp = () => $('detalle-dia').replaceChildren(h('h2', {}, op.nombre), datos([t('Antes'), op.antes], [t('Esperada'), op.esperada]), ...rastro(op));
   if (!H.length && op) { c.replaceChildren(hechas); detalleOp(); return; }
@@ -205,6 +205,7 @@ function pintar() {
 }
 const ops = () => (E.datos && E.datos.operaciones) || [];
 const rastro = o => [h('h3', {}, o.titulo), h('p', {}, o.texto), h('ol', { class: 'rastro' }, ...o.pasos.map(p => h('li', {}, h('span', { class: 'mut' }, fecha(p.cuando)), conFechas(p.texto)))), h('p', { class: 'mut huella' }, t('Huella SHA-256 del instalador: {0}', o.sha256))];
+const listaModulos = (l, f) => h('ul', { class: 'modulos' }, ...l.map(m => h('li', {}, h('strong', {}, m.nombre), h('span', { class: 'mut' }, f(m)))));
 function detallePrograma(p) {
   const { fase, ficha, error } = E.paq, bt = (texto, f, alt) => h('button', { class: alt ? 'btn alt' : 'btn', click: f }, texto);
   const pon = (fase, extra = {}) => { E.paq = { fase, ficha: null, error: '', ...extra }; if (E.vista === 'drv' && E.datos) pintarDrivers(); };
@@ -217,7 +218,10 @@ function detallePrograma(p) {
   const olvidar = async () => { await orden('olvidar_paquete').catch(() => {}); pon('no'); };
   const cab = [h('h2', {}, p.nombre)], ultima = ops().find(o => o.clave === p.clave), seg = E.datos.seguridad.lista.find(x => x.clave === p.clave);
   if (fase === 'mira') return [...cab, h('h3', { role: 'status' }, t('Compruebo el archivo')), h('p', {}, t('Miro de dónde viene, que nadie lo haya cambiado y que la firma sea del fabricante. Si es grande, tarda un minuto.'))];
+  const viejos = ficha ? ficha.modulos.filter(m => m.vieja) : [];
+  if (fase === 'listo' && ficha.modulos.length && !viejos.length) return [...cab, h('h3', { role: 'status' }, t('No hace falta instalarlo')), h('p', {}, t('El archivo es bueno, pero ya tienes todo lo que trae. El número del paquete no es el del programa: dentro lleva la {0}, que es la tuya.', ficha.version)), listaModulos(ficha.modulos, m => m.antes), h('div', { class: 'botones' }, bt(t('Entendido'), olvidar))];
   if (fase === 'listo') return [...cab, h('h3', { role: 'status' }, t('El archivo es bueno. ¿Lo instalo?')), datos([t('Tienes'), p.version], [t('Instalará'), ficha.version], [t('Archivo'), ficha.fichero], [t('Firmado por'), ficha.firmante], [t('Origen'), ficha.origen ? t('La web oficial') : t('Windows no lo anotó')]),
+    viejos.length ? h('div', {}, h('h3', {}, t('Qué cambiará')), listaModulos(viejos, m => t('de la {0} a la {1}', m.antes, m.esperada))) : h('p', { class: 'mut' }, t('No he podido leer qué módulos trae, así que solo comprobaré la versión del programa.')),
     ficha.reinicio ? h('p', { class: 'or' }, t('Windows ya tiene un reinicio pendiente de antes. Es mejor que reinicies primero y después instales.')) : h('p', {}, h('strong', {}, t('Puede pedirte reiniciar.')), ' ', t('Guarda tu trabajo antes de seguir.')),
     h('p', {}, t('Se abrirá el instalador del fabricante y Windows te pedirá permiso. No aceptes actualizaciones de BIOS o firmware desde él.')), h('p', {}, t('Apuntaré cada paso y comprobaré la versión al terminar, también si hay que reiniciar.')), h('p', { class: 'mut' }, t('Es un programa, no un driver: no puedo guardar copia. Si no te convence, se quita desde Aplicaciones de Windows.')), h('div', { class: 'botones' }, bt(t('Instalar'), instalar), bt(t('No instalarlo'), olvidar, true))];
   if (fase === 'instala') return [...cab, h('h3', { role: 'status' }, t('Sigue los pasos del instalador')), h('p', {}, t('Cuando se cierre, compruebo si la versión ha cambiado.'))];

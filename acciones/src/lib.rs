@@ -3,6 +3,9 @@
 use enchufa_motor::programas::Conocido;
 use std::path::Path;
 
+#[cfg_attr(not(windows), allow(dead_code))]
+mod nsis;
+
 #[cfg(windows)]
 mod windows;
 #[cfg(windows)]
@@ -14,6 +17,8 @@ pub struct Ficha {
     pub fichero: String,
     pub firmante: String,
     pub version: String,
+    /// Módulos que trae, con su versión. Vacío si no se ha podido leer.
+    pub modulos: Vec<enchufa_motor::modelo::Programa>,
     /// SHA-256 del instalador, para poder identificar después qué se ejecutó.
     pub huella: String,
     /// De dónde se descargó, si Windows lo anotó.

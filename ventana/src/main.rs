@@ -103,7 +103,13 @@ async fn comprobar_paquete(app: AppHandle, clave: String, listo: State<'_, Compr
     let p = tauri::async_runtime::spawn_blocking(move || enchufa_acciones::comprobar(c, &descargas, &taller))
         .await
         .map_err(|_| tr!("La comprobación se ha interrumpido"))??;
-    let v = json!({ "fichero": p.ficha.fichero, "firmante": p.ficha.firmante, "version": p.ficha.version, "origen": p.ficha.origen, "reinicio": enchufa_sistema::estado().1.windows });
+    let actual = enchufa_sistema::estado();
+    let modulos = programas::comparar(c, &p.ficha.modulos, &actual.0);
+    let vista: Vec<Value> = modulos
+        .iter()
+        .map(|m| json!({ "nombre": m.nombre, "antes": m.antes, "esperada": m.esperada, "vieja": programas::anterior(&m.antes, &m.esperada) != Some(false) }))
+        .collect();
+    let v = json!({ "modulos": vista, "fichero": p.ficha.fichero, "firmante": p.ficha.firmante, "version": p.ficha.version, "origen": p.ficha.origen, "reinicio": actual.1.windows });
     *listo.0.lock().map_err(|_| tr!("Error interno"))? = Some(p);
     Ok(v)
 }
@@ -126,6 +132,7 @@ async fn instalar_paquete(app: AppHandle, clave: String, listo: State<'_, Compro
             firmante: f.firmante,
             sha256: f.huella,
             origen: f.origen,
+            modulos: programas::comparar(c, &f.modulos, &e),
             inicio,
             reinicio_antes,
             ..Default::default()

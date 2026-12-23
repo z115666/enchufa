@@ -8,13 +8,54 @@
           "nombre": "Gigabyte 2454",
           "fecha": "2026-09-21",
           "fuente": "https://www.gigabyte.com/security/security-advisory/2454",
-          "ramas": [{ "corregida": "26.08.28.01", "fallos": [{ "id": "Gigabyte 2454", "nota": 8.8 }] }]
+          "ramas": [
+            {
+              "corregida": "26.08.28.01",
+              "fallos": [
+                {
+                  "id": "Gigabyte 2454",
+                  "nota": 8.8
+                }
+              ]
+            }
+          ]
         },
         {
           "nombre": "CVE-2026-4415",
           "fecha": "2026-03-30",
           "fuente": "https://www.twcert.org.tw/en/cp-139-10804-689cd-2.html",
-          "ramas": [{ "corregida": "25.12.10.01", "fallos": [{ "id": "CVE-2026-4415", "nota": 9.2 }] }]
+          "ramas": [
+            {
+              "corregida": "25.12.10.01",
+              "fallos": [
+                {
+                  "id": "CVE-2026-4415",
+                  "nota": 9.2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "clave": "gccalmacen",
+      "avisos": [
+        {
+          "nombre": "CVE-2026-9492",
+          "fecha": "2026-07-13",
+          "fuente": "https://www.twcert.org.tw/en/cp-139-11034-f7f2f-2.html",
+          "ramas": [
+            {
+              "corregida": "26.06.03.01",
+              "fallos": [
+                {
+                  "id": "CVE-2026-9492",
+                  "nota": 8.5
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -25,7 +66,22 @@
           "nombre": "Gigabyte 1801",
           "fecha": "2019-02-27",
           "fuente": "https://www.gigabyte.com/Support/Security/1801",
-          "ramas": [{ "corregida": "19.0227.1", "fallos": [{ "id": "CVE-2018-19320", "nota": 7.8, "hasta": "1.05.21" }, { "id": "CVE-2019-7630", "nota": null }] }]
+          "ramas": [
+            {
+              "corregida": "19.0227.1",
+              "fallos": [
+                {
+                  "id": "CVE-2018-19320",
+                  "nota": 7.8,
+                  "hasta": "1.05.21"
+                },
+                {
+                  "id": "CVE-2019-7630",
+                  "nota": null
+                }
+              ]
+            }
+          ]
         }
       ]
     }

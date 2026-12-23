@@ -1,6 +1,6 @@
 use crate::{buscar, origen, Ficha};
 use enchufa_motor::{
-    programas::{anterior, es_oficial, Conocido},
+    programas::{self, anterior, es_oficial, Conocido},
     tr,
 };
 use enchufa_sistema::version_fichero;
@@ -176,6 +176,7 @@ pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquet
             firmante: String::new(),
             version: String::new(),
             huella: String::new(),
+            modulos: vec![],
             origen,
         },
         ruta,
@@ -192,6 +193,9 @@ pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquet
     if !producto.to_lowercase().starts_with(&c.nombre.to_lowercase()) {
         return Err(tr!("Está firmado por el fabricante, pero es otro programa: «{0}»", producto));
     }
+    p.ficha.modulos = p.bloqueo.as_ref().map(|mut f| crate::nsis::modulos(&mut f)).unwrap_or_default();
+    // Manda la versión del programa que trae dentro; la del paquete solo vale si no se puede leer.
+    let version = programas::principal(c, &p.ficha.modulos).unwrap_or(version);
     if anterior(&version, c.segura) != Some(false) {
         return Err(tr!("Es la versión {0}, que tiene el fallo grave. Descarga una más nueva", version));
     }
@@ -327,6 +331,7 @@ mod pruebas {
                     firmante: String::new(),
                     version: String::new(),
                     huella: String::new(),
+                    modulos: vec![],
                     origen: None,
                 },
                 ruta: Path::new(r"C:\Windows\System32").join(programa),

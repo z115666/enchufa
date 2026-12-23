@@ -46,6 +46,6 @@ Cada producto lleva su propia regla para comparar versiones. Ejemplo: Windows ll
 ## Riesgos
 
 - **Falso «al día»:** es el peor error. Si la versión no se entiende o la rama no está en el boletín, va a «Sin datos».
-- **Programas con módulos:** GIGABYTE Control Center puede estar al día y uno de sus módulos no. `CVE-2026-9492` afecta al de almacenamiento y luces, con versión propia.
+- **Programas con módulos:** GIGABYTE Control Center puede estar al día y uno de sus módulos no. `CVE-2026-9492` afecta a `MBStorage`, que Windows enseña como «GIGABYTE Storage Library». Se compara aparte desde la 0.5.1.
 - **Alarmar:** se explica qué pasa y qué hacer, sin rojo parpadeante ni prisas. Defender considera no deseado un programa que asusta para vender ([venta.md](venta.md)).
 - **Avisos sin CVE:** algunos fabricantes publican el fallo antes de tener número. Se enlaza el aviso.

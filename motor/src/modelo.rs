@@ -150,8 +150,12 @@ pub enum Resultado {
     Esperando,
     PideReinicio,
     Hecha,
-    OtraVersion,
+    /// Han cambiado unos módulos y otros no.
+    #[serde(alias = "otraversion")]
+    Parcial,
     SinCambios,
+    /// No se sabe qué versión traía el paquete.
+    SinConfirmar,
     /// El programa ha desaparecido.
     Falta,
 }
@@ -167,6 +171,17 @@ pub enum Hecho {
     PideReinicio,
     Reiniciado,
     Comprobado(String),
+    /// Módulos al día y total.
+    Modulos(usize, usize),
+}
+
+/// Parte de un paquete: qué versión había y cuál trae.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Modulo {
+    /// Como se llama dentro del paquete.
+    pub nombre: String,
+    pub antes: String,
+    pub esperada: String,
 }
 
 /// Instalación lanzada por Enchufa, con todo su rastro.
@@ -181,6 +196,9 @@ pub struct Operacion {
     /// Huella del instalador que se ejecutó.
     pub sha256: String,
     pub origen: Option<String>,
+    /// Módulos que ya estaban instalados y que trae el paquete. Vacío si no se pudo leer.
+    #[serde(default)]
+    pub modulos: Vec<Modulo>,
     pub inicio: i64,
     pub fin: Option<i64>,
     /// Código con el que terminó el instalador.

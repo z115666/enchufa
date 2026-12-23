@@ -1,5 +1,5 @@
 //! Programas de fabricante que Enchufa conoce y sabe actualizar desde la web oficial.
-use crate::modelo::{Equipo, Programa};
+use crate::modelo::{Equipo, Modulo, Programa};
 use serde_json::{json, Value};
 
 pub struct Conocido {
@@ -13,6 +13,8 @@ pub struct Conocido {
     pub ficheros: &'static [&'static str],
     /// Primera versión sin fallos graves conocidos: por debajo no se instala.
     pub segura: &'static str,
+    /// Módulos que Windows enseña con otro nombre que el del paquete.
+    pub alias: &'static [(&'static str, &'static str)],
 }
 
 pub const CONOCIDOS: &[Conocido] = &[Conocido {
@@ -23,6 +25,11 @@ pub const CONOCIDOS: &[Conocido] = &[Conocido {
     web: "https://www.gigabyte.com/Support/Utility",
     ficheros: &["gcc_", "gigabyte control center"],
     segura: "26.08.28.01",
+    alias: &[
+        ("MBStorage", "GIGABYTE Storage Library"),
+        ("MBEasyTune", "GIGABYTE Performance Library"),
+        ("GBT_WiFiCompass", "GIGABYTE Wi-Fi Compass"),
+    ],
 }];
 
 pub fn conocido(clave: &str) -> Option<&'static Conocido> {
@@ -49,6 +56,31 @@ pub fn instalado<'a>(c: &Conocido, e: &'a Equipo) -> Option<&'a Programa> {
         .iter()
         .filter(|p| p.nombre.to_lowercase().contains(&c.nombre.to_lowercase()) || p.nombre.eq_ignore_ascii_case(c.clave))
         .max_by_key(|p| numeros(&p.version))
+}
+
+/// La versión del programa principal dentro del paquete.
+pub fn principal(c: &Conocido, trae: &[Programa]) -> Option<String> {
+    trae.iter().find(|m| m.nombre.eq_ignore_ascii_case(c.nombre)).map(|m| m.version.clone())
+}
+
+/// El módulo instalado. Windows lo enseña como `GBT_VGA` o como `GBT_VGA 26.11.26.01`.
+pub fn modulo_instalado<'a>(c: &Conocido, nombre: &str, e: &'a Equipo) -> Option<&'a Programa> {
+    let visible = c.alias.iter().find(|a| a.0 == nombre).map_or(nombre, |a| a.1);
+    let es = |n: &str| n.strip_prefix(visible).is_some_and(|r| r.is_empty() || r.strip_prefix(' ').is_some_and(|v| numeros(v).is_some()));
+    e.programas.iter().filter(|p| es(&p.nombre)).max_by_key(|p| numeros(&p.version))
+}
+
+/// Compara lo que trae un paquete con lo que ya hay. Los módulos que no están no cuentan: dependen del equipo.
+pub fn comparar(c: &Conocido, trae: &[Programa], e: &Equipo) -> Vec<Modulo> {
+    let v = trae.iter().filter_map(|m| {
+        let p = modulo_instalado(c, &m.nombre, e)?;
+        Some(Modulo {
+            nombre: m.nombre.clone(),
+            antes: p.version.clone(),
+            esperada: m.version.clone(),
+        })
+    });
+    v.collect()
 }
 
 /// Verdadero si la dirección es del dominio oficial o de uno de sus subdominios, y va cifrada.
@@ -94,6 +126,30 @@ mod pruebas {
         ] {
             assert!(!es_oficial(no, "gigabyte.com"), "{no}");
         }
+    }
+    #[test]
+    fn compara_modulo_a_modulo() {
+        let p = |n: &str, v: &str| Programa { nombre: n.into(), version: v.into() };
+        let c = &CONOCIDOS[0];
+        // Datos reales de una X870: el paquete 26.12.14.01 trae el programa 26.11.17.01.
+        let trae = [
+            p("GIGABYTE Control Center", "26.11.17.01"),
+            p("MBStorage", "26.12.02.01"),
+            p("GBT_VGA", "26.11.26.01"),
+            p("GBT_Notebook", "26.08.28.01"),
+        ];
+        let e = Equipo {
+            programas: vec![
+                p("GIGABYTE Control Center 26.11.17.01", "26.11.17.01"),
+                p("GIGABYTE Storage Library", "26.02.10.01"),
+                p("GBT_VGA 26.11.26.01", "26.11.26.01"),
+                p("GBT_VGA_Extra", "1.1"),
+            ],
+            ..Default::default()
+        };
+        assert_eq!(principal(c, &trae).as_deref(), Some("26.11.17.01"));
+        let v: Vec<_> = comparar(c, &trae, &e).into_iter().map(|m| (m.nombre, anterior(&m.antes, &m.esperada))).collect();
+        assert_eq!(v, [("GIGABYTE Control Center".into(), Some(false)), ("MBStorage".into(), Some(true)), ("GBT_VGA".into(), Some(false))]);
     }
     #[test]
     fn encuentra_el_instalado() {

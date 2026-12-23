@@ -108,6 +108,13 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [x] Idioma según Windows, con opción en Ajustes. Inglés si no hay traducción
 - [x] La CI falla si falta una traducción
 
+### Prioridad de seguridad ([docs/seguridad-cve.md](docs/seguridad-cve.md))
+- [ ] Aprobar el prototipo del cuadro de seguridad
+- [ ] Revisar las condiciones de uso de los boletines de NVIDIA y de los registros CVE
+- [ ] Tarea diaria que reúne CISA, NVIDIA y avisos de fabricantes en una lista firmada
+- [ ] Comparación dentro del PC, con «Sin datos» cuando no se pueda saber
+- [ ] Ver la versión de los módulos de GIGABYTE Control Center
+
 ### Sprint 6: publicación (v1.0)
 - [ ] Consultar a Microsoft si admite una app que instala drivers de terceros ([docs/tienda.md](docs/tienda.md))
 - [ ] Edición MSIX probada
@@ -117,14 +124,16 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [x] Reparto entre lo gratuito y lo de pago, con 14 días de prueba ([docs/venta.md](docs/venta.md))
 - [x] Licencia con permiso para auditar y página del ciclo seguro
 - [ ] Decidir el precio
-- [ ] Aprobar el prototipo de la tabla de Ajustes y del aviso único, y construirlo
+- [x] Prototipo de la tabla de Ajustes y del aviso único, aprobado
+- [ ] Construir la tabla de Ajustes, la prueba de 14 días y el aviso único
 - [ ] Decidir qué pasa con la descarga gratuita de GitHub
 - [ ] Notas de cada versión en los dos idiomas: hoy se verían en el idioma en que se escriban
 - [ ] Preguntar por escrito a Stripe si admite Enchufa ([docs/venta.md](docs/venta.md))
 - [ ] Certificado de firma para la edición web
 - [ ] Enviar cada versión a Microsoft Defender para su análisis
 - [ ] Generar la clave de firma de las actualizaciones y guardar sus dos secretos en GitHub (Alberto)
-- [ ] Probar la 0.4.0 en el PC de Alberto y actualizar con ella GIGABYTE Control Center
+- [x] Probar la 0.4.0 en el PC de Alberto: instalada, y acepta el instalador firmado de GIGABYTE Control Center
+- [ ] Averiguar por qué GIGABYTE Control Center sigue en la 26.11.17.01 tras lanzar el instalador de la 26.12.14.01
 - [ ] Instalador firmado, actualización de la app y README en español e inglés
 - [ ] QA en al menos dos equipos y comprobación con AVG
 

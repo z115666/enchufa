@@ -119,6 +119,8 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Preguntar por escrito a Stripe si admite Enchufa ([docs/venta.md](docs/venta.md))
 - [ ] Certificado de firma para la edición web
 - [ ] Enviar cada versión a Microsoft Defender para su análisis
+- [ ] Generar la clave de firma de las actualizaciones y guardar sus dos secretos en GitHub (Alberto)
+- [ ] Probar la 0.4.0 en el PC de Alberto y actualizar con ella GIGABYTE Control Center
 - [ ] Instalador firmado, actualización de la app y README en español e inglés
 - [ ] QA en al menos dos equipos y comprobación con AVG
 

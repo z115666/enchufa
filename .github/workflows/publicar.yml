@@ -1,10 +1,14 @@
-# Con una etiqueta vX.Y.Z publica la versión. Lanzado a mano solo ensaya: compila, firma, comprueba la firma y no publica.
+# Se lanza a mano. Sin marcar la casilla solo ensaya: compila, firma y comprueba la firma.
+# Con la casilla, además publica la versión que dice Cargo.toml y crea su etiqueta.
 # La clave solo está en el trabajo «firmar», que no compila ni ejecuta el código del proyecto ni el de sus dependencias.
 name: Publicar
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar esta versión para todo el mundo
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -15,18 +19,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: La etiqueta coincide con la versión
-        if: github.ref_type == 'tag'
+      - name: La versión aún no está publicada
+        if: inputs.publicar
         shell: bash
         run: |
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          case "$GITHUB_REF_NAME" in "v$v"|"v$v-"*) ;; *) echo "Etiqueta $GITHUB_REF_NAME, versión $v"; exit 1;; esac
+          test -s "notas/$v.md" || { echo "Faltan las notas: notas/$v.md"; exit 1; }
+          if git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "v$v"; then echo "La $v ya está publicada"; exit 1; fi
       - run: cargo test --locked
       - name: Instalador
         shell: bash
         working-directory: ventana
         run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then test -s clave-publica.txt || { echo "Falta ventana/clave-publica.txt"; exit 1; }; fi
+          test -s clave-publica.txt || { echo "Falta ventana/clave-publica.txt"; exit 1; }
           npx --yes @tauri-apps/cli@2.13.1 build --ci -- --locked
       - name: Prepara la entrega
         shell: bash
@@ -40,7 +45,7 @@ jobs:
           path: salida
           retention-days: 3
   firmar:
-    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: compilar
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -78,7 +83,7 @@ jobs:
           s = pathlib.Path("salida"); exe = next(s.glob("*.exe")); firma = pathlib.Path(f"{exe}.sig")
           v = exe.name.removeprefix("Enchufa-").removesuffix("-instalador.exe")
           notas = pathlib.Path(f"notas/{v}.md")
-          url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['GITHUB_REF_NAME']}/{exe.name}"
+          url = f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{v}/{exe.name}"
           (s / "latest.json").write_text(json.dumps({"version": v, "notes": notas.read_text(encoding="utf-8").strip() if notas.exists() else "", "pub_date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "platforms": {"windows-x86_64": {"signature": firma.read_text().strip(), "url": url}}}, indent=2), encoding="utf-8")
           (s / "SHA256SUMS").write_text(f"{hashlib.sha256(exe.read_bytes()).hexdigest()}  {exe.name}\n")
           firma.unlink()
@@ -89,7 +94,7 @@ jobs:
           name: version
           path: salida
   publicar:
-    if: github.ref_type == 'tag'
+    if: inputs.publicar && github.ref == 'refs/heads/main'
     needs: firmar
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -109,6 +114,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          previa=""; case "$GITHUB_REF_NAME" in *-*) previa="--prerelease";; esac
+          v=$(python3 -c 'import json; print(json.load(open("salida/latest.json", encoding="utf-8"))["version"])')
           python3 -c 'import json; print(json.load(open("salida/latest.json", encoding="utf-8"))["notes"])' > "$RUNNER_TEMP/notas"
-          gh release create "$GITHUB_REF_NAME" salida/* --verify-tag --title "Enchufa ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notas" $previa
+          gh release create "v$v" salida/* --target "$GITHUB_SHA" --title "Enchufa $v" --notes-file "$RUNNER_TEMP/notas" --latest

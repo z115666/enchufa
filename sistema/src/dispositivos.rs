@@ -28,6 +28,21 @@ fn propiedad(nodo: u32, clave: &DEVPROPKEY) -> String {
     }
 }
 
+/// Identificadores de modelo de un dispositivo, del más concreto al más general.
+pub fn modelos(id: &str) -> Vec<String> {
+    let (id, mut nodo, mut tipo) = (crate::programas::ancho(id), 0u32, 0u32);
+    let (mut b, clave) = (vec![0u16; 8192], &DEVPKEY_Device_HardwareIds);
+    let mut bytes = (b.len() * 2) as u32;
+    // SAFETY: `id` termina en cero y `b` mide los bytes que se declaran.
+    let bien = unsafe {
+        CM_Locate_DevNodeW(&mut nodo, id.as_ptr(), CM_LOCATE_DEVNODE_NORMAL) == CR_SUCCESS && CM_Get_DevNode_PropertyW(nodo, clave, &mut tipo, b.as_mut_ptr().cast(), &mut bytes, 0) == CR_SUCCESS
+    };
+    if !bien || tipo != DEVPROP_TYPE_STRING_LIST {
+        return vec![];
+    }
+    b[..bytes as usize / 2].split(|c| *c == 0).filter(|s| !s.is_empty()).map(String::from_utf16_lossy).collect()
+}
+
 /// Fecha del driver en segundos desde 1970.
 fn fecha(nodo: u32) -> Option<i64> {
     let (mut tipo, mut bytes, mut t) = (0u32, 8u32, 0u64);

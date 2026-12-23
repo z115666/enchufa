@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-cambiar-driver"
+description = "Enables the cambiar_driver command without any pre-configured scope."
+commands.allow = ["cambiar_driver"]
+
+[[permission]]
+identifier = "deny-cambiar-driver"
+description = "Denies the cambiar_driver command without any pre-configured scope."
+commands.deny = ["cambiar_driver"]

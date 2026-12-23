@@ -9,9 +9,13 @@ mod nsis;
 #[cfg(windows)]
 pub mod drivers;
 #[cfg(windows)]
+mod punto;
+#[cfg(windows)]
 mod windows;
 #[cfg(windows)]
-pub use windows::{abrir_web, comprobar, firma, Paquete};
+mod wu;
+#[cfg(windows)]
+pub use windows::{abrir_web, comprobar, con_permiso, firma, Paquete};
 
 /// Datos que se enseñan antes de pedir permiso.
 #[derive(Debug, Clone)]

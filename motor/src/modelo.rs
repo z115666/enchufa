@@ -62,6 +62,10 @@ pub struct Programa {
 /// Driver que ofrece Windows Update y no está instalado.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Novedad {
+    /// Identificador de la actualización en Windows Update.
+    pub id: String,
+    /// Tamaño máximo de la descarga. Cero si no se sabe.
+    pub bytes: u64,
     pub titulo: String,
     pub modelo: String,
     pub proveedor: String,
@@ -91,6 +95,8 @@ pub struct Equipo {
     pub fuentes: Vec<Fuente>,
     /// Lo que Enchufa ha lanzado en este equipo, de más antiguo a más reciente.
     pub operaciones: Vec<Operacion>,
+    /// Drivers que ha cambiado Enchufa.
+    pub cambios: Vec<crate::cambio::Cambio>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]

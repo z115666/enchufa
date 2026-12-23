@@ -204,13 +204,14 @@ pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquet
     Ok(p)
 }
 
-fn lanzar(verbo: &str, que: &Path) -> Result<HANDLE, String> {
-    let (v, q) = (ancho(verbo), ancho(que));
+fn lanzar(verbo: &str, que: &Path, datos: &str) -> Result<HANDLE, String> {
+    let (v, q, d) = (ancho(verbo), ancho(que), ancho(datos));
     let mut i = SHELLEXECUTEINFOW {
         cbSize: size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
         lpVerb: v.as_ptr(),
         lpFile: q.as_ptr(),
+        lpParameters: d.as_ptr(),
         nShow: SW_SHOWNORMAL,
         ..Default::default()
     };
@@ -230,26 +231,38 @@ impl Paquete {
     /// Devuelve su código de salida. El fichero sigue ahí y bloqueado: algunos instaladores
     /// continúan desde otro proceso, así que solo se borra al soltar el paquete.
     pub fn instalar(&self, abierto: impl FnOnce()) -> Result<Option<u32>, String> {
-        let h = lanzar("runas", &self.ruta)?;
+        let h = lanzar("runas", &self.ruta, "")?;
         abierto();
-        if h.is_null() {
-            return Ok(None);
-        }
-        let mut c = 0;
-        // SAFETY: `h` es el proceso recién creado; se cierra una sola vez.
-        let bien = unsafe {
-            WaitForSingleObject(h, INFINITE);
-            let b = GetExitCodeProcess(h, &mut c);
-            CloseHandle(h);
-            b
-        };
-        Ok((bien != 0).then_some(c))
+        Ok(esperar(h))
     }
+}
+
+/// Espera a que el proceso termine y devuelve su código.
+fn esperar(h: HANDLE) -> Option<u32> {
+    if h.is_null() {
+        return None;
+    }
+    let mut c = 0;
+    // SAFETY: `h` es el proceso recién creado; se cierra una sola vez.
+    let bien = unsafe {
+        WaitForSingleObject(h, INFINITE);
+        let b = GetExitCodeProcess(h, &mut c);
+        CloseHandle(h);
+        b
+    };
+    (bien != 0).then_some(c)
+}
+
+/// Abre este mismo programa con permisos de administrador y espera a que acabe. El aviso de Windows
+/// sale siempre. Los datos los escribe Enchufa: aquí no llega texto de la interfaz sin comprobar.
+pub fn con_permiso(datos: &str) -> Result<Option<u32>, String> {
+    let yo = std::env::current_exe().map_err(|e| tr!("Windows no ha podido abrirlo (código {0})", e))?;
+    lanzar("runas", &yo, datos).map(esperar)
 }
 
 /// Abre en el navegador la página oficial, que está escrita en el código.
 pub fn abrir_web(c: &Conocido) -> Result<(), String> {
-    let h = lanzar("open", Path::new(c.web))?;
+    let h = lanzar("open", Path::new(c.web), "")?;
     if !h.is_null() {
         // SAFETY: identificador devuelto por Windows que no se usa más.
         unsafe { CloseHandle(h) };

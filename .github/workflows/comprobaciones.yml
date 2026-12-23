@@ -70,6 +70,19 @@ jobs:
         shell: bash
         run: npx --yes @tauri-apps/cli@2.13.1 build --ci -- --locked
         working-directory: ventana
+      - name: Con permisos, hace solo lo que debe y lo deja escrito
+        shell: pwsh
+        run: |
+          function Orden($a) { $p = Start-Process target/release/enchufa.exe -ArgumentList $a -PassThru; if (-not $p.WaitForExit(300000)) { $p.Kill(); throw "No termina: $a" }; $p.ExitCode }
+          $k = "$env:ProgramData\Enchufa"
+          $c = Orden "--cambiar no-es-un-identificador es"
+          if ($c -ne 1 -or (Test-Path "$k\cambio.json")) { throw "Ha aceptado cualquier cosa: $c" }
+          $c = Orden "--cambiar 00000000-0000-0000-0000-000000000000 es"
+          $d = Get-Content "$k\cambio.json" -Raw -Encoding utf8 | ConvertFrom-Json
+          "Código $c. $($d.fase.fin): $($d.motivo)"
+          if ($c -ne 0 -or $d.fase.fin -ne "sincambios" -or -not $d.motivo) { throw "No ha explicado por qué no hace nada" }
+          $a = (Get-Acl $k); $a.Owner; $a.Access | Format-Table IdentityReference, FileSystemRights, IsInherited
+          if ($a.Access | Where-Object { $_.IdentityReference -match "Users" -and $_.FileSystemRights -match "Write|Modify|Full" }) { throw "Un usuario puede cambiar las copias" }
       - name: Abre la ventana y hace una foto
         shell: pwsh
         run: |
@@ -129,14 +142,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fabrica tres drivers de prueba
+      - name: Fabrica cuatro drivers de prueba
         shell: pwsh
         run: ./herramientas/drivers-de-prueba.ps1 -Carpeta "$env:RUNNER_TEMP/drivers"
       - name: Cambia un driver, provoca fallos y vuelve atrás
         shell: pwsh
         run: |
           $env:ENCHUFA_DRIVERS = "$env:RUNNER_TEMP\drivers"
-          cargo test --locked -p enchufa-acciones drivers -- --nocapture --test-threads=1
+          cargo test --locked -p enchufa-acciones -- --nocapture --test-threads=1
           $c = $LASTEXITCODE
           if ($c -ne 0) { Get-Content C:\Windows\INF\setupapi.dev.log -Tail 250 }
           exit $c

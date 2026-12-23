@@ -4,7 +4,7 @@ mod discos;
 #[cfg(windows)]
 mod dispositivos;
 #[cfg(windows)]
-mod novedades;
+pub mod novedades;
 #[cfg(windows)]
 mod programas;
 #[cfg(windows)]
@@ -12,7 +12,7 @@ mod registros;
 #[cfg(windows)]
 mod reinicio;
 #[cfg(windows)]
-pub use dispositivos::buscar as dispositivo;
+pub use dispositivos::{buscar as dispositivo, leer as conectados, modelos};
 #[cfg(windows)]
 pub use programas::version_fichero;
 #[cfg(windows)]

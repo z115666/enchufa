@@ -1,5 +1,6 @@
 //! Salida: JSON para la app y HTML para leer.
 use crate::{
+    cambio,
     fecha::{escribir, resolver},
     modelo::{Equipo, Hallazgo, Quien},
     operaciones, seguridad, textos, tr,
@@ -57,6 +58,7 @@ pub fn a_json(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> Value {
         "programas": e.programas,
         "seguridad": seguridad::a_vista(e),
         "operaciones": e.operaciones,
+        "cambios": e.cambios.iter().map(|c| { let mut v = json!(c); v["dispositivo"] = json!(id(&c.dispositivo)); v }).collect::<Vec<_>>(),
         "novedades": e.novedades,
         "fuentes": e.fuentes,
     })
@@ -126,7 +128,7 @@ pub fn a_html(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> String {
             tr!("Los dispositivos responden y los registros que he podido leer están limpios.")
         );
     }
-    if !e.operaciones.is_empty() {
+    if !(e.operaciones.is_empty() && e.cambios.is_empty()) {
         c += &format!("<section><h2>{}</h2>", tr!("Lo que he instalado"));
         for (titulo, pasos) in e.operaciones.iter().rev().map(operaciones::a_texto) {
             c += &format!(
@@ -134,6 +136,9 @@ pub fn a_html(e: &Equipo, h: &[Hallazgo], dias: u32, completo: bool) -> String {
                 esc(&titulo),
                 pasos.iter().map(|p| format!("<li>{}</li>", esc(p))).collect::<String>()
             );
+        }
+        for x in e.cambios.iter().rev() {
+            c += &format!("<article><p>{}</p></article>", esc(&cambio::a_texto(x)));
         }
         c += "</section>";
     }

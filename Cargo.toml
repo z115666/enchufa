@@ -3,7 +3,7 @@ resolver = "2"
 members = ["motor", "sistema", "acciones", "cli", "ventana"]
 
 [workspace.package]
-version = "0.5.2"
+version = "0.6.0"
 edition = "2021"
 rust-version = "1.85"
 publish = false

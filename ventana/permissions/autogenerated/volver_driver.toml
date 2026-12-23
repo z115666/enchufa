@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-volver-driver"
+description = "Enables the volver_driver command without any pre-configured scope."
+commands.allow = ["volver_driver"]
+
+[[permission]]
+identifier = "deny-volver-driver"
+description = "Denies the volver_driver command without any pre-configured scope."
+commands.deny = ["volver_driver"]

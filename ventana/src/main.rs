@@ -1,7 +1,9 @@
 #![forbid(unsafe_code)]
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use enchufa_acciones::drivers;
 use enchufa_motor::{
+    cambio::{self, Cambio},
     informe,
     modelo::{Equipo, Hallazgo, Hecho, Operacion, Resultado},
     novedades, operaciones, programas, reglas, textos, tr, vista,
@@ -47,6 +49,71 @@ struct Version {
     pruebas: bool,
 }
 
+/// Cambios de driver terminados y, si lo hay, el que falta por terminar.
+fn cambios() -> Vec<Cambio> {
+    let Some(raiz) = drivers::raiz() else { return vec![] };
+    let mut v = drivers::historial(&raiz);
+    v.extend(drivers::ultimo(&raiz).ok().flatten().filter(|c| c.a_medias() && !drivers::en_marcha(&raiz)));
+    v
+}
+
+/// Todo lo que ha instalado Enchufa, de lo más reciente a lo más antiguo.
+fn instalado(ops: &[Operacion], cs: &[Cambio], arranque: i64) -> Vec<Value> {
+    let mut v = operaciones::a_vista(ops);
+    v.extend(cs.iter().map(|c| cambio::a_diario(c, false, arranque)));
+    v.sort_by_key(|x| std::cmp::Reverse(x["id"].as_i64()));
+    v
+}
+
+/// Lanza este mismo programa con permisos. Windows pregunta siempre. El resultado se lee del diario:
+/// el código de salida solo dice si ha llegado a escribirlo.
+async fn con_permiso(orden: &'static str, oferta: String) -> Result<(), String> {
+    let datos = format!("{orden} {oferta} {}", textos::codigo());
+    match tauri::async_runtime::spawn_blocking(move || enchufa_acciones::con_permiso(&datos)).await {
+        Ok(Ok(Some(0))) => Ok(()),
+        Ok(Ok(_)) => Err(tr!("No he podido empezar. Puede que haya otro cambio en marcha o que la carpeta de copias no sea de fiar")),
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err(tr!("La instalación se ha interrumpido")),
+    }
+}
+
+/// Cambia un driver que ha ofrecido Windows Update en esta sesión. La interfaz solo da su identificador.
+#[tauri::command]
+async fn cambiar_driver(id: String, ultima: State<'_, Ultima>) -> Result<(), String> {
+    {
+        let u = ultima.0.lock().map_err(|_| tr!("Error interno"))?;
+        let ofrecidos = u.as_ref().and_then(|(e, ..)| e.novedades.as_ref()).ok_or_else(|| tr!("Primero hay que revisar el equipo"))?;
+        if !ofrecidos.iter().any(|n| n.id == id && novedades::instalable(n)) {
+            return Err(tr!("Windows Update ya no ofrece ese driver"));
+        }
+    }
+    con_permiso("--cambiar", id).await
+}
+
+/// Termina o deshace lo que quedó a medias.
+#[tauri::command]
+async fn recuperar_driver() -> Result<(), String> {
+    con_permiso("--recuperar", "-".into()).await
+}
+
+/// Vuelve al driver de antes del último cambio.
+#[tauri::command]
+async fn volver_driver() -> Result<(), String> {
+    con_permiso("--volver", "-".into()).await
+}
+
+/// Cómo va el último cambio, según su diario.
+#[tauri::command]
+async fn cambio_actual() -> Result<Option<Value>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let raiz = drivers::raiz().ok_or_else(|| tr!("Error interno"))?;
+        let c = drivers::ultimo(&raiz)?;
+        Ok(c.map(|c| cambio::a_vista(&c, drivers::en_marcha(&raiz), enchufa_sistema::estado().1.arranque)))
+    })
+    .await
+    .map_err(|_| tr!("La comprobación se ha interrumpido"))?
+}
+
 /// Fija el idioma y devuelve sus textos. Sin preferencia, el de Windows.
 #[tauri::command]
 fn idioma(preferido: String) -> Value {
@@ -64,13 +131,15 @@ async fn revisar(app: AppHandle, dias: u32, ultima: State<'_, Ultima>) -> Result
         let r = app.state::<Registro>();
         r.comprobar(&e, &enchufa_sistema::estado().1, ahora());
         e.operaciones = r.lista();
+        e.cambios = cambios();
         e.fuentes.extend(r.aviso());
         let h = reglas::diagnosticar(&e);
         (e, h)
     })
     .await
     .map_err(|_| tr!("La revisión se ha interrumpido"))?;
-    let v = vista::a_vista(&e, &h, dias, ahora());
+    let mut v = vista::a_vista(&e, &h, dias, ahora());
+    v["operaciones"] = json!(instalado(&e.operaciones, &e.cambios, enchufa_sistema::estado().1.arranque));
     *ultima.0.lock().map_err(|_| tr!("Error interno"))? = Some((e, h, dias));
     Ok(v)
 }
@@ -83,7 +152,11 @@ async fn buscar_drivers(ultima: State<'_, Ultima>) -> Result<Vec<Value>, String>
         .map_err(|_| tr!("La búsqueda se ha interrumpido"))??;
     let mut u = ultima.0.lock().map_err(|_| tr!("Error interno"))?;
     let (e, ..) = u.as_mut().ok_or_else(|| tr!("Primero hay que revisar el equipo"))?;
-    let v = novedades::a_vista(&n, &e.dispositivos);
+    let mut v = novedades::a_vista(&n, &e.dispositivos);
+    let fallidos: Vec<&str> = e.cambios.iter().filter(|c| c.fallo()).map(|c| c.oferta.as_str()).collect();
+    for x in &mut v {
+        x["fallida"] = json!(x["id"].as_str().is_some_and(|i| fallidos.contains(&i)));
+    }
     e.novedades = Some(n);
     Ok(v)
 }
@@ -175,7 +248,7 @@ async fn seguir(app: AppHandle) -> Result<Vec<Value>, String> {
         if ops.iter().all(|o| matches!(o.resultado, Resultado::PideReinicio) || !o.abierta()) {
             *app.state::<Lanzado>().0.lock().map_err(|_| tr!("Error interno"))? = None;
         }
-        Ok(operaciones::a_vista(&ops))
+        Ok(instalado(&ops, &cambios(), reinicio.arranque))
     })
     .await
     .map_err(|_| tr!("La comprobación se ha interrumpido"))?
@@ -259,7 +332,21 @@ async fn instalar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Re
     app.restart()
 }
 
+/// Con permisos de administrador solo se hace esto, sin abrir la ventana.
+fn atender(a: &[String]) -> i32 {
+    let [orden, oferta, idioma] = a else { return 2 };
+    if !matches!(idioma.as_str(), "es" | "en") {
+        return 2;
+    }
+    textos::fijar(idioma);
+    i32::from(drivers::atender(orden, oferta).is_err())
+}
+
 fn main() {
+    let a: Vec<String> = std::env::args().skip(1).collect();
+    if a.first().is_some_and(|x| matches!(x.as_str(), "--cambiar" | "--recuperar" | "--volver")) {
+        std::process::exit(atender(&a));
+    }
     textos::fijar(enchufa_sistema::idioma());
     let r = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -284,6 +371,10 @@ fn main() {
             instalar_paquete,
             olvidar_paquete,
             seguir,
+            cambiar_driver,
+            recuperar_driver,
+            volver_driver,
+            cambio_actual,
             guardar_informe,
             buscar_version,
             instalar_version

@@ -1,4 +1,4 @@
-# Solo para la CI: fabrica tres drivers de mentira, firmados con un certificado de usar y tirar, y hace
+# Solo para la CI: fabrica cuatro drivers de mentira, firmados con un certificado de usar y tirar, y hace
 # que esta máquina se fíe de él. No lo ejecutes en tu PC.
 param([Parameter(Mandatory)][string]$Carpeta)
 $ErrorActionPreference = 'Stop'
@@ -10,7 +10,7 @@ foreach ($a in 'Root', 'TrustedPublisher') { Import-Certificate -FilePath $cer -
 $bueno = "[Inst.NT.Services]`r`nAddService=,0x00000002"
 # Un servicio cuyo fichero no existe: Windows lo acepta y el dispositivo no arranca.
 $malo = "[Inst.NT.Services]`r`nAddService=EnchufaMalo,0x00000002,Malo`r`n[Malo]`r`nServiceType=1`r`nStartType=3`r`nErrorControl=1`r`nServiceBinary=%12%\enchufa-no-existe.sys"
-foreach ($d in @('uno', '01/01/2025,1.0.0.0', $bueno), @('dos', '01/01/2026,2.0.0.0', $bueno), @('malo', '06/01/2026,3.0.0.0', $malo)) {
+foreach ($d in @('uno', '01/01/2025,1.0.0.0', $bueno), @('dos', '01/01/2026,2.0.0.0', $bueno), @('malo', '06/01/2026,3.0.0.0', $malo), @('tres', '07/01/2026,4.0.0.0', $bueno)) {
     $k = Join-Path $Carpeta $d[0]
     New-Item -ItemType Directory -Force $k | Out-Null
     $inf = @"

@@ -1,5 +1,8 @@
 use crate::{buscar, origen, Ficha};
-use enchufa_motor::programas::{anterior, es_oficial, Conocido};
+use enchufa_motor::{
+    programas::{anterior, es_oficial, Conocido},
+    tr,
+};
 use enchufa_sistema::version_fichero;
 use std::{
     fs::File,
@@ -29,11 +32,7 @@ fn ancho(s: impl AsRef<std::ffi::OsStr>) -> Vec<u16> {
 }
 
 fn bloquear(ruta: &Path) -> Result<File, String> {
-    std::fs::OpenOptions::new()
-        .read(true)
-        .share_mode(LEER)
-        .open(ruta)
-        .map_err(|e| format!("No puedo abrir el archivo: {e}"))
+    std::fs::OpenOptions::new().read(true).share_mode(LEER).open(ruta).map_err(|e| tr!("No puedo abrir el archivo: {0}", e))
 }
 
 /// Titular del certificado si Windows da la firma por buena: contenido intacto, cadena de
@@ -64,12 +63,12 @@ pub fn firma(ruta: &Path, f: &File) -> Result<String, String> {
     // SAFETY: libera el estado de la llamada anterior con la misma estructura.
     unsafe { WinVerifyTrust(std::ptr::null_mut(), &mut accion, (&raw mut d).cast()) };
     match c {
-        0 => titular.ok_or_else(|| "La firma es válida, pero no dice de quién es".into()),
-        TRUST_E_NOSIGNATURE => Err("El archivo no está firmado".into()),
-        TRUST_E_BAD_DIGEST => Err("El archivo ha cambiado después de firmarse".into()),
-        CERT_E_REVOKED => Err("El fabricante retiró el certificado de este archivo".into()),
-        CERT_E_REVOCATION_FAILURE | CRYPT_E_REVOCATION_OFFLINE => Err("No puedo comprobar si el certificado sigue en vigor. Hace falta internet".into()),
-        c => Err(format!("Windows no se fía de la firma (0x{:08X})", c as u32)),
+        0 => titular.ok_or_else(|| tr!("La firma es válida, pero no dice de quién es")),
+        TRUST_E_NOSIGNATURE => Err(tr!("El archivo no está firmado")),
+        TRUST_E_BAD_DIGEST => Err(tr!("El archivo ha cambiado después de firmarse")),
+        CERT_E_REVOKED => Err(tr!("El fabricante retiró el certificado de este archivo")),
+        CERT_E_REVOCATION_FAILURE | CRYPT_E_REVOCATION_OFFLINE => Err(tr!("No puedo comprobar si el certificado sigue en vigor. Hace falta internet")),
+        c => Err(tr!("Windows no se fía de la firma ({0})", format!("0x{:08X}", c as u32))),
     }
 }
 
@@ -114,40 +113,40 @@ impl Drop for Paquete {
 
 /// Saca el único instalador del zip a una carpeta propia y nueva.
 fn extraer(zip: File, taller: &Path) -> Result<(PathBuf, PathBuf), String> {
-    let mal = |_| "El zip está dañado o incompleto. Descárgalo otra vez".to_string();
+    let mal = |_| tr!("El zip está dañado o incompleto. Descárgalo otra vez");
     let mut z = zip::ZipArchive::new(zip).map_err(mal)?;
     let exes: Vec<usize> = (0..z.len())
         .filter(|i| z.name_for_index(*i).and_then(Result::ok).is_some_and(|n| n.to_lowercase().ends_with(".exe")))
         .collect();
     let [uno] = exes[..] else {
-        return Err("Esperaba un solo instalador dentro del zip".into());
+        return Err(tr!("Esperaba un solo instalador dentro del zip"));
     };
-    let mut dentro = z.by_index(uno).map_err(|_| "No puedo leer el zip")?;
+    let mut dentro = z.by_index(uno).map_err(|_| tr!("No puedo leer el zip"))?;
     if dentro.size() > MAXIMO {
-        return Err("El instalador es demasiado grande".into());
+        return Err(tr!("El instalador es demasiado grande"));
     }
     let sello = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let carpeta = taller.join(format!("paquete-{}-{sello}", std::process::id()));
     std::fs::create_dir_all(taller)
         .and_then(|()| std::fs::create_dir(&carpeta))
-        .map_err(|e| format!("No puedo preparar la carpeta: {e}"))?;
+        .map_err(|e| tr!("No puedo preparar la carpeta: {0}", e))?;
     // El nombre lo pone Enchufa: el de dentro del zip no se usa como ruta.
     let ruta = carpeta.join("instalador.exe");
     let copia = File::create_new(&ruta).and_then(|mut f| std::io::copy(&mut (&mut dentro).take(MAXIMO), &mut f).and_then(|_| f.flush()));
     if let Err(e) = copia {
         let _ = std::fs::remove_dir_all(&carpeta);
-        return Err(format!("No puedo extraer el instalador: {e}"));
+        return Err(tr!("No puedo extraer el instalador: {0}", e));
     }
     Ok((ruta, carpeta))
 }
 
 /// Busca la descarga en `descargas`, y comprueba origen, firma, fabricante, producto y versión.
 pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquete, String> {
-    let bajado = buscar(c, descargas).ok_or_else(|| format!("No veo en Descargas ningún archivo de {}", c.nombre))?;
+    let bajado = buscar(c, descargas).ok_or_else(|| tr!("No veo en Descargas ningún archivo de {0}", c.nombre))?;
     let nombre = bajado.file_name().unwrap_or_default().to_string_lossy().into_owned();
     let origen = origen(&bajado);
     if let Some(o) = origen.as_deref().filter(|o| !es_oficial(o, c.dominio)) {
-        return Err(format!("{nombre} no viene de {}, sino de {}", c.dominio, o.split('/').nth(2).unwrap_or("otro sitio")));
+        return Err(tr!("{0} no viene de {1}, sino de {2}", nombre, c.dominio, o.split('/').nth(2).unwrap_or(&tr!("otro sitio"))));
     }
     let f = bloquear(&bajado)?;
     let (ruta, carpeta) = if nombre.to_lowercase().ends_with(".zip") {
@@ -172,14 +171,14 @@ pub fn comprobar(c: &Conocido, descargas: &Path, taller: &Path) -> Result<Paquet
     p.ficha.firmante = firma(&p.ruta, &f)?;
     p.bloqueo = Some(f);
     if p.ficha.firmante != c.firmante {
-        return Err(format!("La firma es de «{}», no de {}", p.ficha.firmante, c.firmante));
+        return Err(tr!("La firma es de «{0}», no de {1}", p.ficha.firmante, c.firmante));
     }
-    let (version, producto) = version_fichero(&p.ruta).ok_or("El archivo no dice qué versión es")?;
+    let (version, producto) = version_fichero(&p.ruta).ok_or_else(|| tr!("El archivo no dice qué versión es"))?;
     if !producto.to_lowercase().starts_with(&c.nombre.to_lowercase()) {
-        return Err(format!("Está firmado por el fabricante, pero es otro programa: «{producto}»"));
+        return Err(tr!("Está firmado por el fabricante, pero es otro programa: «{0}»", producto));
     }
     if anterior(&version, c.segura) != Some(false) {
-        return Err(format!("Es la versión {version}, que tiene el fallo grave. Descarga una más nueva"));
+        return Err(tr!("Es la versión {0}, que tiene el fallo grave. Descarga una más nueva", version));
     }
     p.ficha.version = version;
     Ok(p)
@@ -199,8 +198,8 @@ fn lanzar(verbo: &str, que: &Path) -> Result<HANDLE, String> {
     if unsafe { ShellExecuteExW(&mut i) } == 0 {
         // SAFETY: consulta el último error del hilo.
         return Err(match unsafe { GetLastError() } {
-            ERROR_CANCELLED => "No has dado permiso a Windows, así que no he instalado nada".into(),
-            c => format!("Windows no ha podido abrirlo (código {c})"),
+            ERROR_CANCELLED => tr!("No has dado permiso a Windows, así que no he instalado nada"),
+            c => tr!("Windows no ha podido abrirlo (código {0})", c),
         });
     }
     Ok(i.hProcess)

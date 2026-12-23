@@ -1,5 +1,5 @@
 //! Pregunta a Windows Update qué drivers ofrece. Solo busca: no descarga ni instala.
-use enchufa_motor::modelo::Novedad;
+use enchufa_motor::{modelo::Novedad, tr};
 use windows::{
     core::{Interface, BSTR},
     Win32::System::{
@@ -52,9 +52,9 @@ pub fn buscar() -> Result<Vec<Novedad>, String> {
     r.map_err(|e| {
         let c = e.code().0 as u32;
         match c {
-            0x8024_402C | 0x8024_4022 | 0x8024_001E | 0x8007_2EE7 | 0x8007_2EFD | 0x8007_2EE2 => format!("No llego a Windows Update. Comprueba la conexión (0x{c:08X})"),
-            0x8007_0422 => "Windows Update está desactivado en este equipo".into(),
-            _ => format!("Windows Update no ha respondido bien (0x{c:08X})"),
+            0x8024_402C | 0x8024_4022 | 0x8024_001E | 0x8007_2EE7 | 0x8007_2EFD | 0x8007_2EE2 => tr!("No llego a Windows Update. Comprueba la conexión ({0})", format!("0x{c:08X}")),
+            0x8007_0422 => tr!("Windows Update está desactivado en este equipo"),
+            _ => tr!("Windows Update no ha respondido bien ({0})", format!("0x{c:08X}")),
         }
     })
 }

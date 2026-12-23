@@ -1,5 +1,8 @@
 //! Programas de fabricante que Enchufa conoce y sabe actualizar desde la web oficial.
-use crate::modelo::{Equipo, Programa};
+use crate::{
+    modelo::{Equipo, Programa},
+    tr,
+};
 use serde_json::{json, Value};
 
 pub struct Conocido {
@@ -13,7 +16,7 @@ pub struct Conocido {
     pub ficheros: &'static [&'static str],
     /// Primera versión sin fallos graves conocidos.
     pub segura: &'static str,
-    pub aviso: &'static str,
+    pub aviso: fn() -> String,
 }
 
 pub const CONOCIDOS: &[Conocido] = &[Conocido {
@@ -24,7 +27,7 @@ pub const CONOCIDOS: &[Conocido] = &[Conocido {
     web: "https://www.gigabyte.com/Support/Utility",
     ficheros: &["gcc_", "gigabyte control center"],
     segura: "26.08.28.01",
-    aviso: "Hasta la versión 26.03.31.01 incluye dos drivers con un fallo grave: un programa sin permisos puede tomar el control del equipo.",
+    aviso: || tr!("Hasta la versión 26.03.31.01 incluye dos drivers con un fallo grave: un programa sin permisos puede tomar el control del equipo."),
 }];
 
 pub fn conocido(clave: &str) -> Option<&'static Conocido> {
@@ -65,7 +68,7 @@ pub fn a_vista(e: &Equipo) -> Vec<Value> {
         .iter()
         .filter_map(|c| {
             let p = instalado(c, e)?;
-            Some(json!({ "clave": c.clave, "nombre": c.nombre, "version": p.version, "segura": c.segura, "web": c.dominio, "aviso": c.aviso, "vulnerable": anterior(&p.version, c.segura) }))
+            Some(json!({ "clave": c.clave, "nombre": c.nombre, "version": p.version, "segura": c.segura, "web": c.dominio, "aviso": (c.aviso)(), "vulnerable": anterior(&p.version, c.segura) }))
         })
         .collect()
 }

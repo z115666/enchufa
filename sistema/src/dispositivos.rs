@@ -59,14 +59,14 @@ fn lista() -> Result<Vec<Vec<u16>>, u32> {
 }
 
 pub fn leer(e: &mut Equipo) {
-    let nombre = "Dispositivos conectados".to_string();
+    let nombre = enchufa_motor::tr!("Dispositivos conectados");
     let ids = match lista() {
         Ok(l) => l,
         Err(c) => {
             return e.fuentes.push(Fuente {
                 nombre,
                 leidos: 0,
-                aviso: Some(format!("No se pudo leer (código {c})")),
+                aviso: Some(enchufa_motor::tr!("No se pudo leer (código {0})", c)),
             })
         }
     };
@@ -83,7 +83,7 @@ pub fn leer(e: &mut Equipo) {
         let nombre = Some(p(&DEVPKEY_Device_FriendlyName)).filter(|s| !s.is_empty()).unwrap_or_else(|| p(&DEVPKEY_Device_DeviceDesc));
         e.dispositivos.push(Dispositivo {
             id: texto(&id),
-            nombre: if nombre.is_empty() { "Dispositivo sin identificar".into() } else { nombre },
+            nombre: if nombre.is_empty() { enchufa_motor::tr!("Dispositivo sin identificar") } else { nombre },
             clase: p(&DEVPKEY_Device_Class),
             fabricante: p(&DEVPKEY_Device_Manufacturer),
             padre: p(&DEVPKEY_Device_Parent),
@@ -97,6 +97,6 @@ pub fn leer(e: &mut Equipo) {
     e.fuentes.push(Fuente {
         nombre,
         leidos: e.dispositivos.len(),
-        aviso: e.dispositivos.is_empty().then(|| "Windows no devolvió ningún dispositivo".into()),
+        aviso: e.dispositivos.is_empty().then(|| enchufa_motor::tr!("Windows no devolvió ningún dispositivo")),
     });
 }

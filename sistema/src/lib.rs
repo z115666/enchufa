@@ -14,12 +14,26 @@ pub use programas::version_fichero;
 
 use enchufa_motor::modelo::{Equipo, Novedad};
 
+/// `es` si Windows está en español o en otra lengua de España; `en` en los demás casos.
+pub fn idioma() -> &'static str {
+    #[cfg(windows)]
+    {
+        // SAFETY: función sin parámetros que solo devuelve un número.
+        let lengua = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() } & 0x3ff;
+        // Español, catalán y valenciano, euskera y gallego.
+        if matches!(lengua, 0x0a | 0x03 | 0x2d | 0x56) {
+            return "es";
+        }
+    }
+    "en"
+}
+
 /// Drivers que ofrece Windows Update. Usa internet y puede tardar un minuto.
 pub fn buscar_drivers() -> Result<Vec<Novedad>, String> {
     #[cfg(windows)]
     return novedades::buscar();
     #[cfg(not(windows))]
-    Err("Esta versión solo lee equipos con Windows".into())
+    Err(enchufa_motor::tr!("Esta versión solo lee equipos con Windows"))
 }
 
 #[cfg(windows)]
@@ -38,7 +52,7 @@ pub fn leer(_dias: u32) -> Equipo {
     e.fuentes.push(enchufa_motor::modelo::Fuente {
         nombre: "Sistema".into(),
         leidos: 0,
-        aviso: Some("Esta versión solo lee equipos con Windows".into()),
+        aviso: Some(enchufa_motor::tr!("Esta versión solo lee equipos con Windows")),
     });
     e
 }

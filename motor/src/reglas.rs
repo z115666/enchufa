@@ -1,6 +1,7 @@
 //! Reglas: convierten dispositivos y eventos en conclusiones que se pueden explicar.
 //! Cada regla es una función pequeña, sin estado, con sus pruebas al final.
 use crate::modelo::{Dispositivo, Equipo, Evento, Gravedad, Hallazgo, Quien};
+use crate::tr;
 use std::collections::BTreeMap;
 
 const PNP: &str = "Microsoft-Windows-Kernel-PnP";
@@ -38,7 +39,8 @@ fn si_ya_no_pasa(e: &Equipo, h: &mut Hallazgo) {
     let Some((ultima, ahora)) = h.ultima.zip(e.eventos.iter().map(|x| x.momento).max()) else { return };
     let sigue = h.dispositivo.as_deref().and_then(|i| buscar(e, i)).is_some_and(|d| d.problema.is_some());
     if ahora - ultima > 7 * DIA && !sigue {
-        h.explicacion += &format!(" No se repite desde el {}.", crate::fecha::marca(ultima));
+        h.explicacion += " ";
+        h.explicacion += &tr!("No se repite desde el {0}.", crate::fecha::marca(ultima));
         if h.gravedad == Gravedad::Media {
             h.gravedad = Gravedad::Baja;
         }
@@ -56,7 +58,7 @@ fn buscar<'a>(e: &'a Equipo, id: &str) -> Option<&'a Dispositivo> {
 fn nombre(e: &Equipo, id: &str) -> String {
     match buscar(e, id) {
         Some(d) if !d.nombre.is_empty() => d.nombre.clone(),
-        _ => "Un dispositivo que ya no está conectado".into(),
+        _ => tr!("Un dispositivo que ya no está conectado"),
     }
 }
 
@@ -100,34 +102,43 @@ fn cambio_previo(e: &Equipo, es: impl Fn(&str) -> bool, primera: i64) -> Option<
 }
 
 fn texto_cambio(c: &Evento) -> String {
-    let v = c.dato("DriverVersion").filter(|v| !v.is_empty()).map(|v| format!(" a la versión {v}")).unwrap_or_default();
-    format!(" Empezó después de que el driver cambiara{v} el {}.", crate::fecha::marca(c.momento))
+    let cuando = crate::fecha::marca(c.momento);
+    let t = match c.dato("DriverVersion").filter(|v| !v.is_empty()) {
+        Some(v) => tr!("Empezó después de que el driver cambiara a la versión {0} el {1}.", v, cuando),
+        None => tr!("Empezó después de que el driver cambiara el {0}.", cuando),
+    };
+    format!(" {t}")
 }
 
 /// Significado de los códigos del Administrador de dispositivos que merecen aviso.
-fn codigo(c: u32) -> Option<(Gravedad, Quien, &'static str, &'static str)> {
+fn codigo(c: u32) -> Option<(Gravedad, Quien, String, String)> {
     use {Gravedad::*, Quien::*};
     Some(match c {
         // Deshabilitado a propósito, desconectado o pendiente: no son averías.
         22 | 24 | 45 | 46 | 47 | 54 => return None,
-        10 => (Alta, App, "No consigue arrancar.", "Reiniciar el dispositivo y, si sigue igual, reinstalar su driver."),
-        14 => (Media, Permiso, "Necesita que reinicies el PC.", "Reiniciar el PC cuando te venga bien."),
-        28 => (Alta, App, "No tiene driver instalado.", "Buscar su driver en Windows Update e instalarlo."),
+        10 => (Alta, App, tr!("No consigue arrancar."), tr!("Reiniciar el dispositivo y, si sigue igual, reinstalar su driver.")),
+        14 => (Media, Permiso, tr!("Necesita que reinicies el PC."), tr!("Reiniciar el PC cuando te venga bien.")),
+        28 => (Alta, App, tr!("No tiene driver instalado."), tr!("Buscar su driver en Windows Update e instalarlo.")),
         43 => (
             Alta,
             App,
-            "Windows lo detuvo porque informó de un fallo.",
-            "Reiniciar el dispositivo. Si se repite, probar otro cable y otro puerto.",
+            tr!("Windows lo detuvo porque informó de un fallo."),
+            tr!("Reiniciar el dispositivo. Si se repite, probar otro cable y otro puerto."),
         ),
-        39 | 41 | 31 | 37 => (Alta, App, "Su driver está dañado o no carga.", "Reinstalar el driver, con copia del actual."),
+        39 | 41 | 31 | 37 => (Alta, App, tr!("Su driver está dañado o no carga."), tr!("Reinstalar el driver, con copia del actual.")),
         48 | 52 => (
             Alta,
             Permiso,
-            "Windows ha bloqueado su driver por seguridad.",
-            "Buscar una versión firmada. No conviene saltarse el bloqueo.",
+            tr!("Windows ha bloqueado su driver por seguridad."),
+            tr!("Buscar una versión firmada. No conviene saltarse el bloqueo."),
         ),
-        12 | 16 => (Media, Persona, "Le faltan recursos del sistema.", "Revisar la BIOS o desconectar algún dispositivo que no uses."),
-        _ => (Media, Permiso, "Windows informa de un problema.", "Reinstalar el driver, con copia del actual."),
+        12 | 16 => (
+            Media,
+            Persona,
+            tr!("Le faltan recursos del sistema."),
+            tr!("Revisar la BIOS o desconectar algún dispositivo que no uses."),
+        ),
+        _ => (Media, Permiso, tr!("Windows informa de un problema."), tr!("Reinstalar el driver, con copia del actual.")),
     })
 }
 
@@ -158,9 +169,9 @@ fn con_problema(e: &Equipo) -> Vec<Hallazgo> {
                 regla: "bluetooth-repetido",
                 gravedad: Gravedad::Baja,
                 quien: Quien::Persona,
-                titulo: "Tienes dos adaptadores Bluetooth y uno está parado".into(),
-                explicacion: format!("Windows solo usa uno a la vez. Funciona {} y {} no arranca (código {c}).", otra.nombre, d.nombre),
-                que_hacer: format!("Si tu Bluetooth va bien, no hagas nada. Para usar {}, desconecta el otro y reinicia.", d.nombre),
+                titulo: tr!("Tienes dos adaptadores Bluetooth y uno está parado"),
+                explicacion: tr!("Windows solo usa uno a la vez. Funciona {0} y {1} no arranca (código {2}).", otra.nombre, d.nombre, c),
+                que_hacer: tr!("Si tu Bluetooth va bien, no hagas nada. Para usar {0}, desconecta el otro y reinicia.", d.nombre),
                 dispositivo: Some(d.id.clone()),
                 veces: ev.len().max(1),
                 primera,
@@ -174,13 +185,9 @@ fn con_problema(e: &Equipo) -> Vec<Hallazgo> {
             regla: "dispositivo-con-problema",
             gravedad,
             quien,
-            titulo: format!("{} no funciona", d.nombre),
-            explicacion: format!("{que} Es el código {c} de Windows.{}", cambio.map(texto_cambio).unwrap_or_default()),
-            que_hacer: if cambio.is_some() {
-                "Volver al driver anterior y comprobar si responde.".into()
-            } else {
-                hacer.into()
-            },
+            titulo: tr!("{0} no funciona", d.nombre),
+            explicacion: format!("{que} {}{}", tr!("Es el código {0} de Windows.", c), cambio.map(texto_cambio).unwrap_or_default()),
+            que_hacer: if cambio.is_some() { tr!("Volver al driver anterior y comprobar si responde.") } else { hacer },
             dispositivo: Some(d.id.clone()),
             veces: ev.len().max(1),
             primera,
@@ -215,16 +222,15 @@ fn fallan_a_ratos(e: &Equipo) -> Vec<Hallazgo> {
                 } else {
                     Quien::App
                 },
-                titulo: format!("{} falla a ratos", nombre(e, &id)),
-                explicacion: format!("Ahora no da error, pero Windows anotó {} arranques fallidos.{}", v.len(), cambio.map(texto_cambio).unwrap_or_default()),
+                titulo: tr!("{0} falla a ratos", nombre(e, &id)),
+                explicacion: tr!("Ahora no da error, pero Windows anotó {0} arranques fallidos.", v.len()) + &cambio.map(texto_cambio).unwrap_or_default(),
                 que_hacer: if cambio.is_some() {
-                    "Volver al driver anterior y comprobar si deja de fallar."
+                    tr!("Volver al driver anterior y comprobar si deja de fallar.")
                 } else if usb {
-                    "Probar otro cable y un puerto del propio PC, sin concentrador."
+                    tr!("Probar otro cable y un puerto del propio PC, sin concentrador.")
                 } else {
-                    "Buscar un driver más nuevo en Windows Update."
-                }
-                .into(),
+                    tr!("Buscar un driver más nuevo en Windows Update.")
+                },
                 dispositivo: Some(id),
                 veces: v.len(),
                 primera,
@@ -256,9 +262,9 @@ fn no_carga(e: &Equipo) -> Vec<Hallazgo> {
                 regla: "driver-no-carga",
                 gravedad: Gravedad::Media,
                 quien: Quien::App,
-                titulo: format!("El driver de {} no siempre carga", nombre(e, &id)),
-                explicacion: "Windows intentó cargar el driver y no pudo.".into(),
-                que_hacer: "Reinstalar el driver, con copia del actual.".into(),
+                titulo: tr!("El driver de {0} no siempre carga", nombre(e, &id)),
+                explicacion: tr!("Windows intentó cargar el driver y no pudo."),
+                que_hacer: tr!("Reinstalar el driver, con copia del actual."),
                 dispositivo: Some(id),
                 veces: v.len(),
                 primera,
@@ -275,7 +281,7 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
     let disco = |p: &str| igual(p, "disk") || igual(p, "Microsoft-Windows-Disk");
     let controladora = |p: &str| ["storahci", "stornvme", "UASPStor", "iaStorAC", "iaStorAVC", "iaStorVD"].iter().any(|x| igual(p, x));
     let mut v = Vec::new();
-    let mut anotar = |regla, minimo: usize, gravedad, titulo: &str, explicacion: &str, hacer: &str, ev: Vec<&Evento>| {
+    let mut anotar = |regla, minimo: usize, gravedad, titulo: fn(&str) -> String, explicacion: String, hacer: String, ev: Vec<&Evento>| {
         // Cada disco por separado: sin saber cuál es, el aviso no sirve de nada.
         let mut por: BTreeMap<Option<u32>, Vec<&Evento>> = BTreeMap::new();
         for x in ev {
@@ -292,21 +298,26 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
                     .find(|d| igual(&d.clase, "DiskDrive") && d.nombre.starts_with(m) && d.padre.to_ascii_uppercase().starts_with("USB\\"))
             });
             let cual = match (n, modelo) {
-                (Some(n), Some(m)) => format!(" Es el disco {n} de Windows. Ahora ese número lo tiene {m}, aunque puede cambiar al reiniciar."),
-                (Some(n), None) => format!(" Es el disco {n} de Windows, que ahora no está conectado."),
+                (Some(n), Some(m)) => format!(" {}", tr!("Es el disco {0} de Windows. Ahora ese número lo tiene {1}, aunque puede cambiar al reiniciar.", n, m)),
+                (Some(n), None) => format!(" {}", tr!("Es el disco {0} de Windows, que ahora no está conectado.", n)),
                 _ => String::new(),
             };
-            let detras = apagon.map(|a| format!(" El {} el PC arrancó tras un apagado brusco, minutos después de estos errores.", crate::fecha::marca(a.momento)));
+            let detras = apagon.map(|a| {
+                format!(
+                    " {}",
+                    tr!("El {0} el PC arrancó tras un apagado brusco, minutos después de estos errores.", crate::fecha::marca(a.momento))
+                )
+            });
             v.push(Hallazgo {
                 regla,
                 gravedad: if ev.len() >= 100 || detras.is_some() { Gravedad::Alta } else { gravedad },
                 quien: Quien::Persona,
-                titulo: modelo.map_or_else(|| format!("Un disco {titulo}"), |m| format!("{m} {titulo}")),
+                titulo: titulo(modelo.unwrap_or(&tr!("Un disco"))),
                 explicacion: format!("{explicacion}{cual}{}", detras.unwrap_or_default()),
                 que_hacer: if caja.is_some() {
-                    "Haz copia de lo que tengas en él. Después prueba otro cable y un puerto del propio PC. Si sigue, es la caja o el disco.".into()
+                    tr!("Haz copia de lo que tengas en él. Después prueba otro cable y un puerto del propio PC. Si sigue, es la caja o el disco.")
                 } else {
-                    hacer.into()
+                    hacer.clone()
                 },
                 dispositivo: caja.map(|d| d.padre.clone()),
                 veces: ev.len(),
@@ -321,18 +332,18 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
         "disco-sectores",
         1,
         Gravedad::Alta,
-        "tiene sectores defectuosos",
-        "Windows no pudo leer parte del disco. Suele ser el aviso previo a una avería.",
-        "Haz copia de tus datos hoy. Después revisa la salud del disco.",
+        |d| tr!("{0} tiene sectores defectuosos", d),
+        tr!("Windows no pudo leer parte del disco. Suele ser el aviso previo a una avería."),
+        tr!("Haz copia de tus datos hoy. Después revisa la salud del disco."),
         grupo(&[7], &disco),
     );
     anotar(
         "disco-desaparece",
         2,
         Gravedad::Media,
-        "se desconecta sin avisar",
-        "Windows perdió el disco de golpe. Si no lo sacaste tú, suele ser el cable, el puerto o la alimentación.",
-        "Cambia el cable y conéctalo directamente al PC. Usa «Quitar hardware con seguridad» al sacarlo.",
+        |d| tr!("{0} se desconecta sin avisar", d),
+        tr!("Windows perdió el disco de golpe. Si no lo sacaste tú, suele ser el cable, el puerto o la alimentación."),
+        tr!("Cambia el cable y conéctalo directamente al PC. Usa «Quitar hardware con seguridad» al sacarlo."),
         grupo(&[157], &disco),
     );
     let mut lentos = grupo(&[11, 51, 153], &disco);
@@ -341,9 +352,9 @@ fn discos(e: &Equipo) -> Vec<Hallazgo> {
         "disco-no-responde",
         3,
         Gravedad::Media,
-        "tarda en responder",
-        "Windows tuvo que repetir operaciones o reiniciar la conexión con el disco. Se nota como parones.",
-        "Haz copia de lo que tengas en él. Después revisa su salud y la conexión: el cable si es externo, el firmware si es SSD.",
+        |d| tr!("{0} tarda en responder", d),
+        tr!("Windows tuvo que repetir operaciones o reiniciar la conexión con el disco. Se nota como parones."),
+        tr!("Haz copia de lo que tengas en él. Después revisa su salud y la conexión: el cable si es externo, el firmware si es SSD."),
         lentos,
     );
     v
@@ -389,14 +400,13 @@ fn pantalla(e: &Equipo) -> Vec<Hallazgo> {
         regla: "grafica-se-cuelga",
         gravedad: if ev.len() >= 3 { Gravedad::Alta } else { Gravedad::Media },
         quien: if cambio.is_some() { Quien::Permiso } else { Quien::Persona },
-        titulo: "La gráfica dejó de responder".into(),
-        explicacion: format!("Windows tuvo que reiniciar el driver de pantalla.{}", cambio.map(texto_cambio).unwrap_or_default()),
+        titulo: tr!("La gráfica dejó de responder"),
+        explicacion: tr!("Windows tuvo que reiniciar el driver de pantalla.") + &cambio.map(texto_cambio).unwrap_or_default(),
         que_hacer: if cambio.is_some() {
-            "Volver al driver de gráfica anterior."
+            tr!("Volver al driver de gráfica anterior.")
         } else {
-            "Instala el driver de la web oficial. Si sigue, revisa temperatura y quita el overclock."
-        }
-        .into(),
+            tr!("Instala el driver de la web oficial. Si sigue, revisa temperatura y quita el overclock.")
+        },
         dispositivo: None,
         veces: ev.len(),
         primera,
@@ -423,9 +433,9 @@ fn errores_nvidia(e: &Equipo) -> Option<Hallazgo> {
         regla: "grafica-errores",
         gravedad: Gravedad::Media,
         quien: Quien::Persona,
-        titulo: "El driver de NVIDIA anota errores".into(),
-        explicacion: format!("No consta que la pantalla se reiniciara. Lo último que escribió: «{texto}»."),
-        que_hacer: "Si algún juego o programa se cierra solo, prueba otra versión del driver y quita el overclock.".into(),
+        titulo: tr!("El driver de NVIDIA anota errores"),
+        explicacion: tr!("No consta que la pantalla se reiniciara. Lo último que escribió: «{0}».", texto),
+        que_hacer: tr!("Si algún juego o programa se cierra solo, prueba otra versión del driver y quita el overclock."),
         dispositivo: None,
         veces: ev.len(),
         primera,
@@ -452,14 +462,18 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
             .collect();
         codigos.sort();
         codigos.dedup();
-        let detalle = if codigos.is_empty() { String::new() } else { format!(" Códigos: {}.", codigos.join(", ")) };
+        let detalle = if codigos.is_empty() {
+            String::new()
+        } else {
+            format!(" {}", tr!("Códigos: {0}.", codigos.join(", ")))
+        };
         v.push(Hallazgo {
             regla: "pantallazo-azul",
             gravedad: Gravedad::Alta,
             quien: Quien::Permiso,
-            titulo: "El PC se ha reiniciado por un pantallazo azul".into(),
-            explicacion: format!("Muchas veces lo causa un driver.{detalle}"),
-            que_hacer: "Analizar el volcado para saber qué driver fue y volver a su versión anterior.".into(),
+            titulo: tr!("El PC se ha reiniciado por un pantallazo azul"),
+            explicacion: tr!("Muchas veces lo causa un driver.") + &detalle,
+            que_hacer: tr!("Analizar el volcado para saber qué driver fue y volver a su versión anterior."),
             dispositivo: None,
             veces: azul.len(),
             primera,
@@ -478,30 +492,30 @@ fn reinicios(e: &Equipo) -> Vec<Hallazgo> {
             .filter(|c| de(e, "nvlddmkm", &[13, 14, 153]).chain(de(e, "Display", &[4101])).any(|x| precede(x, c)))
             .count();
         let mut pistas = String::new();
+        let todos = cortes.len();
         for (n, t) in [
-            (boton, "consta que se pulsó el botón de encendido"),
-            (disco, "hubo errores de disco justo antes"),
-            (grafica, "hubo errores de la gráfica justo antes"),
+            (boton, tr!("En {0} de {1} consta que se pulsó el botón de encendido.", boton, todos)),
+            (disco, tr!("En {0} de {1} hubo errores de disco justo antes.", disco, todos)),
+            (grafica, tr!("En {0} de {1} hubo errores de la gráfica justo antes.", grafica, todos)),
         ] {
             if n > 0 {
-                pistas += &format!(" En {n} de {} {t}.", cortes.len());
+                pistas = pistas + " " + &t;
             }
         }
         if pistas.is_empty() {
-            pistas = " No hay errores de disco ni de gráfica justo antes: puede ser la luz, el botón o la fuente.".into();
+            pistas = format!(" {}", tr!("No hay errores de disco ni de gráfica justo antes: puede ser la luz, el botón o la fuente."));
         }
         v.push(Hallazgo {
             regla: "apagones",
             gravedad: Gravedad::Media,
             quien: Quien::Persona,
-            titulo: "El PC se apaga de golpe".into(),
-            explicacion: format!("Se apagó sin cerrar Windows y sin pantallazo azul.{pistas}"),
+            titulo: tr!("El PC se apaga de golpe"),
+            explicacion: tr!("Se apagó sin cerrar Windows y sin pantallazo azul.") + &pistas,
             que_hacer: if disco + grafica > 0 {
-                "Empieza por esos errores. Si sigue pasando, revisa la fuente y la temperatura."
+                tr!("Empieza por esos errores. Si sigue pasando, revisa la fuente y la temperatura.")
             } else {
-                "Si no fuiste tú ni la luz, revisa la fuente y la temperatura."
-            }
-            .into(),
+                tr!("Si no fuiste tú ni la luz, revisa la fuente y la temperatura.")
+            },
             dispositivo: None,
             veces: cortes.len(),
             primera,
@@ -524,9 +538,9 @@ fn programas_vulnerables(e: &Equipo) -> Vec<Hallazgo> {
             regla: "programa-vulnerable",
             gravedad: Gravedad::Alta,
             quien: Quien::Permiso,
-            titulo: format!("{} tiene un fallo de seguridad", c.nombre),
-            explicacion: format!("{} Tienes la {}. Está corregido desde la {}.", c.aviso, p.version, c.segura),
-            que_hacer: "Actualizarlo desde Drivers, o desinstalarlo si no lo usas.".into(),
+            titulo: tr!("{0} tiene un fallo de seguridad", c.nombre),
+            explicacion: format!("{} {}", (c.aviso)(), tr!("Tienes la {0}. Está corregido desde la {1}.", p.version, c.segura)),
+            que_hacer: tr!("Actualizarlo desde Drivers, o desinstalarlo si no lo usas."),
             dispositivo: None,
             veces: 1,
             primera: None,
@@ -553,9 +567,9 @@ fn bloqueados(e: &Equipo) -> Vec<Hallazgo> {
                 regla: "driver-bloqueado",
                 gravedad: Gravedad::Alta,
                 quien: Quien::Permiso,
-                titulo: format!("Windows ha bloqueado el driver {f}"),
-                explicacion: "No supera las comprobaciones de seguridad: firma no válida, revocada o driver vulnerable conocido.".into(),
-                que_hacer: "Actualizar o quitar el programa que lo instala. No desactives la protección para que cargue.".into(),
+                titulo: tr!("Windows ha bloqueado el driver {0}", f),
+                explicacion: tr!("No supera las comprobaciones de seguridad: firma no válida, revocada o driver vulnerable conocido."),
+                que_hacer: tr!("Actualizar o quitar el programa que lo instala. No desactives la protección para que cargue."),
                 dispositivo: None,
                 veces: v.len(),
                 primera,
@@ -585,23 +599,23 @@ fn sin_importancia(i: &crate::modelo::InstalacionFallida) -> bool {
 fn actualizaciones(e: &Equipo) -> Vec<Hallazgo> {
     let mut por: BTreeMap<String, Vec<&Evento>> = BTreeMap::new();
     for x in de(e, "Microsoft-Windows-WindowsUpdateClient", &[20]) {
-        let titulo = x.dato("updateTitle").unwrap_or("Actualización sin nombre");
-        if !de_la_tienda(titulo) {
-            por.entry(titulo.into()).or_default().push(x);
+        let titulo = x.dato("updateTitle").map_or_else(|| tr!("Actualización sin nombre"), str::to_string);
+        if !de_la_tienda(&titulo) {
+            por.entry(titulo).or_default().push(x);
         }
     }
     por.into_iter()
         .filter(|(_, v)| v.len() >= 2)
         .map(|(t, v)| {
             let (primera, ultima) = extremos(&v);
-            let c = v.last().and_then(|x| x.dato("errorCode")).unwrap_or("sin código");
+            let c = v.last().and_then(|x| x.dato("errorCode")).map_or_else(|| tr!("sin código"), str::to_string);
             Hallazgo {
                 regla: "actualizacion-atascada",
                 gravedad: Gravedad::Media,
                 quien: Quien::App,
-                titulo: "Una actualización se instala mal una y otra vez".into(),
-                explicacion: format!("{t}. Último error: {c}."),
-                que_hacer: "Ocultarla si es un driver que ya funciona, o reparar Windows Update.".into(),
+                titulo: tr!("Una actualización se instala mal una y otra vez"),
+                explicacion: format!("{t}. {}", tr!("Último error: {0}.", c)),
+                que_hacer: tr!("Ocultarla si es un driver que ya funciona, o reparar Windows Update."),
                 dispositivo: None,
                 veces: v.len(),
                 primera,
@@ -625,9 +639,9 @@ fn instalaciones(e: &Equipo) -> Vec<Hallazgo> {
                 regla: "instalacion-fallida",
                 gravedad: Gravedad::Baja,
                 quien: Quien::App,
-                titulo: "Windows no terminó de instalar un driver".into(),
-                explicacion: format!("{asunto}. Último intento: {}, error {}.", u.cuando, u.codigo),
-                que_hacer: "Buscar una versión compatible y repetir la instalación.".into(),
+                titulo: tr!("Windows no terminó de instalar un driver"),
+                explicacion: format!("{asunto}. {}", tr!("Último intento: {0}, error {1}.", u.cuando, u.codigo)),
+                que_hacer: tr!("Buscar una versión compatible y repetir la instalación."),
                 dispositivo: None,
                 veces: v.len(),
                 primera: None,

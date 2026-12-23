@@ -10,14 +10,14 @@
 <body>
 <header class="top">
 <div class="marca"><img src="logo.svg" width="36" height="36" alt="">Enchufa</div>
-<nav aria-label="Secciones">
-<button data-vista="usb">Conexiones</button><button data-vista="drv">Drivers</button><button data-vista="dia">Diario</button><button data-vista="cfg">Ajustes</button>
+<nav data-t-aria aria-label="Secciones">
+<button data-vista="usb" data-t>Conexiones</button><button data-vista="drv" data-t>Drivers</button><button data-vista="dia" data-t>Diario</button><button data-vista="cfg" data-t>Ajustes</button>
 </nav>
 <button class="btn" id="aviso-version" hidden></button>
 </header>
 <main>
 <section data-panel="usb">
-<div class="say"><h1 id="titular" aria-live="polite">Reviso tu equipo</h1><button class="btn" id="revisar">Revisar otra vez</button></div>
+<div class="say"><h1 id="titular" aria-live="polite" data-t>Reviso tu equipo</h1><button class="btn" id="revisar" data-t>Revisar otra vez</button></div>
 <div class="split"><div class="stage" id="stage"></div><aside class="side" id="detalle-usb" aria-live="polite"></aside></div>
 </section>
 <section data-panel="drv" hidden><div class="split"><div class="list" id="drivers"></div><aside class="side" id="detalle-drv" aria-live="polite"></aside></div></section>
@@ -26,12 +26,13 @@
 <div class="split"><div class="list ancho" id="diario"></div><aside class="side" id="detalle-dia" aria-live="polite"></aside></div>
 </section>
 <section data-panel="cfg" hidden><div class="wrap">
-<h1>Ajustes</h1>
-<div class="version" id="version"><div aria-live="polite"><h2 id="v-titulo">Enchufa</h2><p id="v-texto">Las versiones nuevas llegan de su repositorio de GitHub.</p></div><button class="btn" id="v-boton">Buscar actualizaciones</button><span class="fill" id="v-barra"></span></div>
-<div class="li"><div><strong>Informe para compartir</strong><p class="mut">Se guarda en Descargas, sin números de serie.</p><p id="informe-dicho" role="status"></p></div><button class="btn alt" id="informe">Guardar informe</button></div>
-<div class="li"><label for="dias"><strong>Días que reviso</strong><p class="mut">Cuántos días atrás leo en los registros de Windows.</p></label><select id="dias"><option value="7">7 días</option><option value="30">30 días</option><option value="90">90 días</option><option value="365">1 año</option></select></div>
-<div class="li"><label for="tema"><strong>Aspecto</strong></label><select id="tema"><option value="">Como Windows</option><option value="claro">Claro</option><option value="oscuro">Oscuro</option></select></div>
-<div><h2>Qué he leído</h2><ul id="fuentes"></ul></div>
+<h1 data-t>Ajustes</h1>
+<div class="version" id="version"><div aria-live="polite"><h2 id="v-titulo">Enchufa</h2><p id="v-texto" data-t>Las versiones nuevas llegan de su repositorio de GitHub.</p></div><button class="btn" id="v-boton" data-t>Buscar actualizaciones</button><span class="fill" id="v-barra"></span></div>
+<div class="li"><div><strong data-t>Informe para compartir</strong><p class="mut" data-t>Se guarda en Descargas, sin números de serie.</p><p id="informe-dicho" role="status"></p></div><button class="btn alt" id="informe" data-t>Guardar informe</button></div>
+<div class="li"><label for="dias"><strong data-t>Días que reviso</strong><p class="mut" data-t>Cuántos días atrás leo en los registros de Windows.</p></label><select id="dias"><option value="7" data-t>7 días</option><option value="30" data-t>30 días</option><option value="90" data-t>90 días</option><option value="365" data-t>1 año</option></select></div>
+<div class="li"><label for="idioma"><strong data-t>Idioma</strong></label><select id="idioma"><option value="" data-t>Como Windows</option><option value="es" lang="es">Español</option><option value="en" lang="en">English</option></select></div>
+<div class="li"><label for="tema"><strong data-t>Aspecto</strong></label><select id="tema"><option value="" data-t>Como Windows</option><option value="claro" data-t>Claro</option><option value="oscuro" data-t>Oscuro</option></select></div>
+<div><h2 data-t>Qué he leído</h2><ul id="fuentes"></ul></div>
 </div></section>
 </main>
 </body>

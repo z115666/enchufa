@@ -4,7 +4,9 @@
 
 Revisa los drivers, los dispositivos USB y los registros de Windows, y explica qué falla, desde cuándo y quién puede arreglarlo.
 
-**Versión 0.2: solo lee.** No instala drivers, no reinicia dispositivos y no borra nada.
+**Versión 0.4.** Todavía no instala drivers, no reinicia dispositivos y no borra nada. Lo único que ejecuta, y con tu permiso, es el instalador oficial de GIGABYTE Control Center después de comprobar su firma.
+
+Habla español e inglés: usa el idioma de Windows y se puede cambiar en Ajustes.
 
 ## Usarlo
 
@@ -25,7 +27,7 @@ cargo run -p enchufa-cli      # la terminal
 
 ## Cómo está hecho
 
-- `motor`: las reglas. No toca el sistema, así que se prueba en cualquier equipo.
+- `motor`: las reglas y los textos. El español está en el código y `motor/textos/en.json` lo traduce; una prueba falla si falta algo. No toca el sistema, así que se prueba en cualquier equipo.
 - `sistema`: lee Windows, y solo llama a funciones de consulta.
 - `acciones`: comprueba el instalador de un fabricante y lo lanza con tu permiso. Es lo único que ejecuta algo.
 - `ventana`: la app, con Tauri. La interfaz está en `ventana/web`, sin dependencias de JavaScript.
@@ -37,7 +39,7 @@ Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.
 
 ## English
 
-Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.2 is read-only**: it installs no drivers and restarts nothing. Test builds are attached to each green run of the [checks workflow](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml). Reports hide serial numbers.
+Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.4 doesn't install drivers yet**. The only thing it runs, with your permission, is the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. Test builds are attached to each green run of the [checks workflow](https://github.com/z115666/enchufa/actions/workflows/comprobaciones.yml). Reports hide serial numbers.
 
 ## Licencia
 

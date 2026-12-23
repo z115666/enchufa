@@ -2,5 +2,5 @@
   "identifier": "principal",
   "description": "Lo único que la interfaz puede pedir",
   "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-revisar", "allow-buscar-drivers", "allow-abrir-web", "allow-comprobar-paquete", "allow-instalar-paquete", "allow-olvidar-paquete", "allow-guardar-informe", "allow-buscar-version", "allow-instalar-version"]
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten", "allow-idioma", "allow-revisar", "allow-buscar-drivers", "allow-abrir-web", "allow-comprobar-paquete", "allow-instalar-paquete", "allow-olvidar-paquete", "allow-guardar-informe", "allow-buscar-version", "allow-instalar-version"]
 }

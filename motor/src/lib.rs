@@ -8,5 +8,6 @@ pub mod novedades;
 pub mod programas;
 pub mod reglas;
 pub mod setupapi;
+pub mod textos;
 pub mod usb;
 pub mod vista;

@@ -26,7 +26,7 @@ jobs:
       - name: Lee un Windows de verdad
         shell: pwsh
         run: |
-          ./target/release/enchufa-cli.exe --dias 365
+          ./target/release/enchufa-cli.exe --dias 365 --idioma es
           if ($LASTEXITCODE -ne 0) { throw "Ha terminado con error $LASTEXITCODE" }
           $i = Get-Content enchufa-informe.json -Raw -Encoding utf8 | ConvertFrom-Json
           $i.fuentes | Format-Table nombre, leidos, aviso -AutoSize | Out-String -Width 200
@@ -36,8 +36,23 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/discos"
-          target/release/enchufa-cli.exe --drivers --salida "$RUNNER_TEMP/discos"
+          target/release/enchufa-cli.exe --drivers --idioma es --salida "$RUNNER_TEMP/discos"
           python -c "import json,glob,sys; f=glob.glob(sys.argv[1]+'/*.json')[0]; d=json.load(open(f,encoding='utf-8'))['discos']; print(d); sys.exit(not d)" "$RUNNER_TEMP/discos"
+      - name: En un Windows en inglés, habla inglés
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/en"
+          target/release/enchufa-cli.exe --out "$RUNNER_TEMP/en"
+          python - "$RUNNER_TEMP/en/enchufa-report" <<'FIN'
+          import json, re, sys
+          d = json.load(open(sys.argv[1] + ".json", encoding="utf-8"))
+          t = " ".join(x[k] for x in d["hallazgos"] for k in ("titulo", "explicacion", "que_hacer")) + " ".join(f.get("aviso") or "" for f in d["fuentes"])
+          print(d["idioma"], t)
+          if d["idioma"] != "en" or re.search(r"[áéíóúñ¿«]| (el|los|que|una) ", t):
+              sys.exit("Hay español en el informe en inglés")
+          if "<html lang=en>" not in open(sys.argv[1] + ".html", encoding="utf-8").read():
+              sys.exit("El informe no declara el inglés")
+          FIN
       - name: Solo importa funciones de lectura
         shell: bash
         run: |

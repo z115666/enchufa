@@ -1,5 +1,6 @@
 fn main() {
     let ordenes = tauri_build::AppManifest::new().commands(&[
+        "idioma",
         "revisar",
         "buscar_drivers",
         "abrir_web",

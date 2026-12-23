@@ -2,7 +2,7 @@ use enchufa_motor::{
     evento,
     modelo::{Equipo, Fuente},
     reglas::CONSULTAS,
-    setupapi,
+    setupapi, tr,
 };
 use std::io::{Read, Seek, SeekFrom};
 use windows_sys::Win32::{Foundation::*, System::EventLog::*};
@@ -26,9 +26,9 @@ impl Drop for Cierre {
 
 fn motivo(c: u32) -> String {
     match c {
-        ERROR_ACCESS_DENIED => "Windows no deja leerlo sin permisos de administrador".into(),
-        ERROR_EVT_CHANNEL_NOT_FOUND => "Este Windows no tiene ese registro".into(),
-        c => format!("No se pudo leer (código {c})"),
+        ERROR_ACCESS_DENIED => tr!("Windows no deja leerlo sin permisos de administrador"),
+        ERROR_EVT_CHANNEL_NOT_FOUND => tr!("Este Windows no tiene ese registro"),
+        c => tr!("No se pudo leer (código {0})", c),
     }
 }
 
@@ -68,7 +68,7 @@ fn canal(e: &mut Equipo, canal: &str, ids: &[u32], dias: u32) {
             // SAFETY: consulta el último error del hilo.
             let c = unsafe { GetLastError() };
             if c != ERROR_NO_MORE_ITEMS {
-                f.aviso = Some(format!("Lectura incompleta (código {c}), {} registros", f.leidos));
+                f.aviso = Some(tr!("Lectura incompleta (código {0}), {1} registros", c, f.leidos));
             }
             break;
         }
@@ -78,7 +78,7 @@ fn canal(e: &mut Equipo, canal: &str, ids: &[u32], dias: u32) {
                 e.eventos.push(ev);
                 f.leidos += 1;
                 if f.leidos >= MAX_EVENTOS {
-                    f.aviso = Some(format!("Solo los {MAX_EVENTOS} registros más recientes"));
+                    f.aviso = Some(tr!("Solo los {0} registros más recientes", MAX_EVENTOS));
                     break 'todo;
                 }
             }
@@ -89,7 +89,7 @@ fn canal(e: &mut Equipo, canal: &str, ids: &[u32], dias: u32) {
 
 fn diario(e: &mut Equipo) {
     let mut f = Fuente {
-        nombre: "Diario de instalación de drivers (setupapi.dev.log)".into(),
+        nombre: tr!("Diario de instalación de drivers (setupapi.dev.log)"),
         leidos: 0,
         aviso: None,
     };
@@ -107,7 +107,7 @@ fn diario(e: &mut Equipo) {
             f.leidos = t.matches("[Exit status:").count();
             e.instalaciones_fallidas = setupapi::fallos(&t);
         }
-        Err(x) => f.aviso = Some(format!("No se pudo leer: {x}")),
+        Err(x) => f.aviso = Some(tr!("No se pudo leer: {0}", x)),
     }
     e.fuentes.push(f);
 }

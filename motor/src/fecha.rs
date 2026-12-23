@@ -17,7 +17,7 @@ pub fn leer(s: &str) -> Option<i64> {
     valido.then(|| dias_civiles(a, m, d) * 86_400 + h * 3600 + mi * 60 + se)
 }
 
-/// Segundos a `01/06/2026 09:44` (UTC).
+/// Segundos a `01/06/2026 09:44` (UTC). En inglés, `2026-06-01 09:44`: el orden del mes no se presta a dudas.
 pub fn escribir(t: i64) -> String {
     let (dias, resto) = (t.div_euclid(86_400) + 719_468, t.rem_euclid(86_400));
     let era = dias.div_euclid(146_097);
@@ -28,7 +28,12 @@ pub fn escribir(t: i64) -> String {
     let d = da - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let a = ae + era * 400 + i64::from(m <= 2);
-    format!("{d:02}/{m:02}/{a} {:02}:{:02}", resto / 3600, resto % 3600 / 60)
+    let hora = format!("{:02}:{:02}", resto / 3600, resto % 3600 / 60);
+    if crate::textos::codigo() == "en" {
+        format!("{a}-{m:02}-{d:02} {hora}")
+    } else {
+        format!("{d:02}/{m:02}/{a} {hora}")
+    }
 }
 
 /// Deja el instante dentro de un texto para que lo escriba quien lo muestra: la ventana usa

@@ -4,7 +4,7 @@
 use enchufa_motor::{
     informe,
     modelo::{Equipo, Hallazgo},
-    novedades, programas, reglas, vista,
+    novedades, programas, reglas, textos, tr, vista,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -37,10 +37,17 @@ struct Version {
     pruebas: bool,
 }
 
+/// Fija el idioma y devuelve sus textos. Sin preferencia, el de Windows.
+#[tauri::command]
+fn idioma(preferido: String) -> Value {
+    textos::fijar(if matches!(preferido.as_str(), "es" | "en") { &preferido } else { enchufa_sistema::idioma() });
+    json!({ "codigo": textos::codigo(), "textos": textos::catalogo() })
+}
+
 #[tauri::command]
 async fn revisar(dias: u32, ultima: State<'_, Ultima>) -> Result<Value, String> {
     if !(1..=365).contains(&dias) {
-        return Err("Los días van de 1 a 365".into());
+        return Err(tr!("Los días van de 1 a 365"));
     }
     let (e, h) = tauri::async_runtime::spawn_blocking(move || {
         let e = enchufa_sistema::leer(dias);
@@ -48,10 +55,10 @@ async fn revisar(dias: u32, ultima: State<'_, Ultima>) -> Result<Value, String> 
         (e, h)
     })
     .await
-    .map_err(|_| "La revisión se ha interrumpido")?;
+    .map_err(|_| tr!("La revisión se ha interrumpido"))?;
     let ahora = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let v = vista::a_vista(&e, &h, dias, ahora);
-    *ultima.0.lock().map_err(|_| "Error interno")? = Some((e, h, dias));
+    *ultima.0.lock().map_err(|_| tr!("Error interno"))? = Some((e, h, dias));
     Ok(v)
 }
 
@@ -60,9 +67,9 @@ async fn revisar(dias: u32, ultima: State<'_, Ultima>) -> Result<Value, String> 
 async fn buscar_drivers(ultima: State<'_, Ultima>) -> Result<Vec<Value>, String> {
     let n = tauri::async_runtime::spawn_blocking(enchufa_sistema::buscar_drivers)
         .await
-        .map_err(|_| "La búsqueda se ha interrumpido")??;
-    let mut u = ultima.0.lock().map_err(|_| "Error interno")?;
-    let (e, ..) = u.as_mut().ok_or("Primero hay que revisar el equipo")?;
+        .map_err(|_| tr!("La búsqueda se ha interrumpido"))??;
+    let mut u = ultima.0.lock().map_err(|_| tr!("Error interno"))?;
+    let (e, ..) = u.as_mut().ok_or_else(|| tr!("Primero hay que revisar el equipo"))?;
     let v = novedades::a_vista(&n, &e.dispositivos);
     e.novedades = Some(n);
     Ok(v)
@@ -70,48 +77,49 @@ async fn buscar_drivers(ultima: State<'_, Ultima>) -> Result<Vec<Value>, String>
 
 #[tauri::command]
 fn abrir_web(clave: String) -> Result<(), String> {
-    enchufa_acciones::abrir_web(programas::conocido(&clave).ok_or("No conozco ese programa")?)
+    enchufa_acciones::abrir_web(programas::conocido(&clave).ok_or_else(|| tr!("No conozco ese programa"))?)
 }
 
 /// Comprueba lo que el usuario ha descargado. No ejecuta nada.
 #[tauri::command]
 async fn comprobar_paquete(app: AppHandle, clave: String, listo: State<'_, Comprobado>) -> Result<Value, String> {
-    let c = programas::conocido(&clave).ok_or("No conozco ese programa")?;
-    let descargas = app.path().download_dir().map_err(|_| "No encuentro la carpeta Descargas")?;
-    let taller = app.path().app_local_data_dir().map_err(|_| "No encuentro mi carpeta")?.join("paquetes");
-    *listo.0.lock().map_err(|_| "Error interno")? = None;
+    let c = programas::conocido(&clave).ok_or_else(|| tr!("No conozco ese programa"))?;
+    let descargas = app.path().download_dir().map_err(|_| tr!("No encuentro la carpeta Descargas"))?;
+    let taller = app.path().app_local_data_dir().map_err(|_| tr!("No encuentro mi carpeta"))?.join("paquetes");
+    *listo.0.lock().map_err(|_| tr!("Error interno"))? = None;
     let p = tauri::async_runtime::spawn_blocking(move || enchufa_acciones::comprobar(c, &descargas, &taller))
         .await
-        .map_err(|_| "La comprobación se ha interrumpido")??;
+        .map_err(|_| tr!("La comprobación se ha interrumpido"))??;
     let v = json!({ "fichero": p.ficha.fichero, "firmante": p.ficha.firmante, "version": p.ficha.version, "origen": p.ficha.origen });
-    *listo.0.lock().map_err(|_| "Error interno")? = Some(p);
+    *listo.0.lock().map_err(|_| tr!("Error interno"))? = Some(p);
     Ok(v)
 }
 
 /// Lanza el instalador ya comprobado. Windows pide permiso y Enchufa espera a que termine.
 #[tauri::command]
 async fn instalar_paquete(listo: State<'_, Comprobado>) -> Result<(), String> {
-    let p = listo.0.lock().map_err(|_| "Error interno")?.take().ok_or("Primero hay que comprobar el archivo")?;
-    tauri::async_runtime::spawn_blocking(move || p.instalar()).await.map_err(|_| "La instalación se ha interrumpido")?
+    let p = listo.0.lock().map_err(|_| tr!("Error interno"))?.take().ok_or_else(|| tr!("Primero hay que comprobar el archivo"))?;
+    tauri::async_runtime::spawn_blocking(move || p.instalar()).await.map_err(|_| tr!("La instalación se ha interrumpido"))?
 }
 
 #[tauri::command]
 fn olvidar_paquete(listo: State<'_, Comprobado>) -> Result<(), String> {
-    *listo.0.lock().map_err(|_| "Error interno")? = None;
+    *listo.0.lock().map_err(|_| tr!("Error interno"))? = None;
     Ok(())
 }
 
 /// Guarda en Descargas el informe para compartir, sin números de serie.
 #[tauri::command]
 fn guardar_informe(app: AppHandle, ultima: State<'_, Ultima>) -> Result<String, String> {
-    let u = ultima.0.lock().map_err(|_| "Error interno")?;
-    let (e, h, dias) = u.as_ref().ok_or("Primero hay que revisar el equipo")?;
-    let carpeta = app.path().download_dir().map_err(|_| "No encuentro la carpeta Descargas")?;
-    let json = serde_json::to_string_pretty(&informe::a_json(e, h, *dias, false)).map_err(|_| "Error interno")?;
-    for (n, t) in [("enchufa-informe.json", json), ("enchufa-informe.html", informe::a_html(e, h, *dias, false))] {
-        std::fs::write(carpeta.join(n), t).map_err(|x| format!("No he podido guardar {n}: {x}"))?;
+    let u = ultima.0.lock().map_err(|_| tr!("Error interno"))?;
+    let (e, h, dias) = u.as_ref().ok_or_else(|| tr!("Primero hay que revisar el equipo"))?;
+    let carpeta = app.path().download_dir().map_err(|_| tr!("No encuentro la carpeta Descargas"))?;
+    let json = serde_json::to_string_pretty(&informe::a_json(e, h, *dias, false)).map_err(|_| tr!("Error interno"))?;
+    let (j, w) = (format!("{}.json", informe::fichero()), format!("{}.html", informe::fichero()));
+    for (n, t) in [(&j, json), (&w, informe::a_html(e, h, *dias, false))] {
+        std::fs::write(carpeta.join(n), t).map_err(|x| tr!("No he podido guardar {0}: {1}", n, x))?;
     }
-    Ok("enchufa-informe.html y enchufa-informe.json".into())
+    Ok(tr!("{0} y {1}", w, j))
 }
 
 #[tauri::command]
@@ -125,23 +133,33 @@ async fn buscar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Resu
             pruebas: true,
         });
     }
-    let url = VERSIONES.parse().map_err(|_| "Error interno")?;
-    let buscador = app.updater_builder().pubkey(CLAVE.trim()).endpoints(vec![url]).and_then(|b| b.build()).map_err(|_| "Error interno")?;
+    let url = VERSIONES.parse().map_err(|_| tr!("Error interno"))?;
+    let buscador = app
+        .updater_builder()
+        .pubkey(CLAVE.trim())
+        .endpoints(vec![url])
+        .and_then(|b| b.build())
+        .map_err(|_| tr!("Error interno"))?;
     // El propio actualizador descarta las versiones que no son más nuevas.
-    let u = buscador.check().await.map_err(|_| "No he podido consultar GitHub. Comprueba la conexión")?;
+    let u = buscador.check().await.map_err(|_| tr!("No he podido consultar GitHub. Comprueba la conexión"))?;
     let v = Version {
         actual,
         nueva: u.as_ref().map(|u| u.version.clone()),
         notas: u.as_ref().and_then(|u| u.body.clone()).unwrap_or_default(),
         pruebas: false,
     };
-    *pendiente.0.lock().map_err(|_| "Error interno")? = u;
+    *pendiente.0.lock().map_err(|_| tr!("Error interno"))? = u;
     Ok(v)
 }
 
 #[tauri::command]
 async fn instalar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Result<(), String> {
-    let u = pendiente.0.lock().map_err(|_| "Error interno")?.take().ok_or("Primero hay que buscar la versión nueva")?;
+    let u = pendiente
+        .0
+        .lock()
+        .map_err(|_| tr!("Error interno"))?
+        .take()
+        .ok_or_else(|| tr!("Primero hay que buscar la versión nueva"))?;
     let (mut hecho, a) = (0u64, app.clone());
     let paquete = u
         .download(
@@ -154,18 +172,20 @@ async fn instalar_version(app: AppHandle, pendiente: State<'_, Pendiente>) -> Re
             || {},
         )
         .await
-        .map_err(|_| "La descarga ha fallado o la firma no es válida. No he instalado nada")?;
-    u.install(paquete).map_err(|_| "No se ha podido instalar. Sigues con la versión de antes")?;
+        .map_err(|_| tr!("La descarga ha fallado o la firma no es válida. No he instalado nada"))?;
+    u.install(paquete).map_err(|_| tr!("No se ha podido instalar. Sigues con la versión de antes"))?;
     app.restart()
 }
 
 fn main() {
+    textos::fijar(enchufa_sistema::idioma());
     let r = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Ultima::default())
         .manage(Pendiente::default())
         .manage(Comprobado::default())
         .invoke_handler(tauri::generate_handler![
+            idioma,
             revisar,
             buscar_drivers,
             abrir_web,
@@ -178,7 +198,7 @@ fn main() {
         ])
         .run(tauri::generate_context!());
     if let Err(e) = r {
-        eprintln!("No se ha podido abrir la ventana: {e}");
+        eprintln!("{}", tr!("No se ha podido abrir la ventana: {0}", e));
         std::process::exit(1);
     }
 }

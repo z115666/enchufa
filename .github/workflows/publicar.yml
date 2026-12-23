@@ -60,8 +60,10 @@ jobs:
         run: |
           test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "Falta el secreto TAURI_SIGNING_PRIVATE_KEY"; exit 1; }
           test -n "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" || { echo "Falta el secreto TAURI_SIGNING_PRIVATE_KEY_PASSWORD"; exit 1; }
+          # El registro es público: si algo falla, no enseña el mensaje de la herramienta, que puede dar pistas del valor.
+          printf %s "$TAURI_SIGNING_PRIVATE_KEY" | base64 -d 2>/dev/null | head -1 | grep -aq "encrypted secret key" || { echo "TAURI_SIGNING_PRIVATE_KEY no contiene la clave privada"; exit 1; }
           v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          npx --yes @tauri-apps/cli@2.13.1 signer sign --app-version "$v" "$PWD/salida/Enchufa-$v-instalador.exe"
+          npx --yes @tauri-apps/cli@2.13.1 signer sign --app-version "$v" "$PWD/salida/Enchufa-$v-instalador.exe" > /dev/null 2>&1 || { echo "No se ha podido firmar: la contraseña no abre la clave"; exit 1; }
       - name: La firma corresponde a la clave que lleva la app
         run: |
           base64 -d ventana/clave-publica.txt > "$RUNNER_TEMP/clave.pub"

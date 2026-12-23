@@ -19,7 +19,7 @@ $paquetes = @(
     @{ url = 'https://registry.npmjs.org/@tauri-apps/cli-win32-x64-msvc/-/cli-win32-x64-msvc-2.13.1.tgz'; destino = 'node_modules\@tauri-apps\cli-win32-x64-msvc'
        huella = '151e5eead8b934a431a2af1f67708860783ebd7213a1e2eaa19ad69b116f2f845ec5f292cdd5ef9bfd5906d8d260be84119a17a981a7fe22f3c544fa0ab1c915' }
 )
-$secretos = 'https://github.com/z115666/enchufa/settings/secrets/actions/new'
+$secretos = 'https://github.com/z115666/enchufa/settings/secrets/actions'
 $clave = Join-Path $Carpeta 'enchufa.key'
 $obra = Join-Path ([IO.Path]::GetTempPath()) ('enchufa-' + [Guid]::NewGuid().ToString('N'))
 
@@ -34,6 +34,7 @@ function Copiar($texto) {
         $d.SetData($f, (New-Object IO.MemoryStream (, [byte[]](0, 0, 0, 0))))
     }
     [Windows.Forms.Clipboard]::SetDataObject($d, $true)
+    if ([Windows.Forms.Clipboard]::GetText() -cne $texto) { throw 'No he podido copiar la clave' }
 }
 
 function Tauri {
@@ -100,23 +101,27 @@ try {
     Copy-Item "$clave.pub" (Join-Path $Publica 'clave-publica.txt') -Force
     Write-Host 'La clave funciona.'
 
-    if (-not $Prueba) {
-        Titulo '4 de 4. Guárdala en GitHub'
-        Write-Host 'Abro GitHub en tu navegador. Rellena el formulario así:'
-        Write-Host '   Name:    TAURI_SIGNING_PRIVATE_KEY'
-        Write-Host '   Secret:  pega con Ctrl+V (ya la he copiado)'
-        Write-Host 'y pulsa "Add secret".'
-        Copiar ([IO.File]::ReadAllText($clave).Trim())
+    $texto = [IO.File]::ReadAllText($clave).Trim()
+    Copiar $texto
+    if ($Prueba) { [Windows.Forms.Clipboard]::Clear() } else {
+        Titulo '4 de 4. Guárdala en GitHub: son dos secretos'
+        Write-Host 'Abro la lista de secretos en tu navegador.'
+        Write-Host ''
+        Write-Host 'PRIMERO, LA CLAVE' -ForegroundColor Cyan
+        Write-Host '   Si TAURI_SIGNING_PRIVATE_KEY ya está en la lista, pulsa su lápiz.'
+        Write-Host '   Si no está, pulsa "New repository secret" y ponle ese nombre.'
+        Write-Host '   En el valor NO escribas nada: pega con Ctrl+V. Ya la he copiado.'
+        Write-Host "   Comprueba que lo pegado empieza por dW50cnVzdGVk y es muy largo ($($texto.Length) caracteres)." -ForegroundColor Yellow
         Start-Process $secretos
         Read-Host 'Cuando esté guardado, pulsa Intro aquí' | Out-Null
         [Windows.Forms.Clipboard]::Clear()
         Write-Host ''
-        Write-Host 'Ahora el segundo:'
-        Write-Host '   Name:    TAURI_SIGNING_PRIVATE_KEY_PASSWORD'
-        Write-Host '   Secret:  la contraseña de la clave, escrita por ti o desde tu gestor'
-        Start-Process $secretos
+        Write-Host 'SEGUNDO, LA CONTRASEÑA' -ForegroundColor Cyan
+        Write-Host '   Igual, pero con el nombre TAURI_SIGNING_PRIVATE_KEY_PASSWORD.'
+        Write-Host '   Aquí sí va la contraseña, la misma que has escrito antes.'
         Read-Host 'Cuando esté guardado, pulsa Intro aquí' | Out-Null
     }
+    $texto = $null
 
     Titulo 'Hecho'
     Write-Host "Clave privada: $clave. No se la pases a nadie, tampoco a Claude."

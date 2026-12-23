@@ -58,6 +58,36 @@ fn lista() -> Result<Vec<Vec<u16>>, u32> {
     Err(CR_BUFFER_SMALL)
 }
 
+/// Un dispositivo conectado. `None` si no está o se ha desconectado mientras se leía.
+fn uno(id: &[u16]) -> Option<Dispositivo> {
+    let mut nodo = 0u32;
+    // SAFETY: `id` termina en cero: lo garantizan `lista` y `buscar`.
+    if unsafe { CM_Locate_DevNodeW(&mut nodo, id.as_ptr(), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
+        return None;
+    }
+    let (mut estado, mut problema) = (0u32, 0u32);
+    // SAFETY: punteros a variables locales válidas.
+    let r = unsafe { CM_Get_DevNode_Status(&mut estado, &mut problema, nodo, 0) };
+    let p = |k: &DEVPROPKEY| propiedad(nodo, k);
+    let nombre = Some(p(&DEVPKEY_Device_FriendlyName)).filter(|s| !s.is_empty()).unwrap_or_else(|| p(&DEVPKEY_Device_DeviceDesc));
+    Some(Dispositivo {
+        id: texto(id),
+        nombre: if nombre.is_empty() { enchufa_motor::tr!("Dispositivo sin identificar") } else { nombre },
+        clase: p(&DEVPKEY_Device_Class),
+        fabricante: p(&DEVPKEY_Device_Manufacturer),
+        padre: p(&DEVPKEY_Device_Parent),
+        version: p(&DEVPKEY_Device_DriverVersion),
+        inf: p(&DEVPKEY_Device_DriverInfPath),
+        proveedor: p(&DEVPKEY_Device_DriverProvider),
+        fecha_driver: fecha(nodo),
+        problema: (r == CR_SUCCESS && estado & DN_HAS_PROBLEM != 0).then_some(problema),
+    })
+}
+
+pub fn buscar(id: &str) -> Option<Dispositivo> {
+    uno(&crate::programas::ancho(id))
+}
+
 pub fn leer(e: &mut Equipo) {
     let nombre = enchufa_motor::tr!("Dispositivos conectados");
     let ids = match lista() {
@@ -70,30 +100,7 @@ pub fn leer(e: &mut Equipo) {
             })
         }
     };
-    for id in ids {
-        let mut nodo = 0u32;
-        // SAFETY: `id` termina en cero.
-        if unsafe { CM_Locate_DevNodeW(&mut nodo, id.as_ptr(), CM_LOCATE_DEVNODE_NORMAL) } != CR_SUCCESS {
-            continue; // Se desconectó mientras se leía la lista.
-        }
-        let (mut estado, mut problema) = (0u32, 0u32);
-        // SAFETY: punteros a variables locales válidas.
-        let r = unsafe { CM_Get_DevNode_Status(&mut estado, &mut problema, nodo, 0) };
-        let p = |k: &DEVPROPKEY| propiedad(nodo, k);
-        let nombre = Some(p(&DEVPKEY_Device_FriendlyName)).filter(|s| !s.is_empty()).unwrap_or_else(|| p(&DEVPKEY_Device_DeviceDesc));
-        e.dispositivos.push(Dispositivo {
-            id: texto(&id),
-            nombre: if nombre.is_empty() { enchufa_motor::tr!("Dispositivo sin identificar") } else { nombre },
-            clase: p(&DEVPKEY_Device_Class),
-            fabricante: p(&DEVPKEY_Device_Manufacturer),
-            padre: p(&DEVPKEY_Device_Parent),
-            version: p(&DEVPKEY_Device_DriverVersion),
-            inf: p(&DEVPKEY_Device_DriverInfPath),
-            proveedor: p(&DEVPKEY_Device_DriverProvider),
-            fecha_driver: fecha(nodo),
-            problema: (r == CR_SUCCESS && estado & DN_HAS_PROBLEM != 0).then_some(problema),
-        });
-    }
+    e.dispositivos.extend(ids.iter().filter_map(|id| uno(id)));
     e.fuentes.push(Fuente {
         nombre,
         leidos: e.dispositivos.len(),

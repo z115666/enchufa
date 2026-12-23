@@ -7,6 +7,8 @@ use std::path::Path;
 mod nsis;
 
 #[cfg(windows)]
+pub mod drivers;
+#[cfg(windows)]
 mod windows;
 #[cfg(windows)]
 pub use windows::{abrir_web, comprobar, firma, Paquete};

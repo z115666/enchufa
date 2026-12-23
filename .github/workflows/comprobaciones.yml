@@ -122,6 +122,24 @@ jobs:
           name: foto
           path: ventana.png
           retention-days: 14
+  drivers:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fabrica tres drivers de prueba
+        shell: pwsh
+        run: ./herramientas/drivers-de-prueba.ps1 -Carpeta "$env:RUNNER_TEMP/drivers"
+      - name: Cambia un driver, provoca fallos y vuelve atrás
+        shell: pwsh
+        run: |
+          $env:ENCHUFA_DRIVERS = "$env:RUNNER_TEMP\drivers"
+          cargo test --locked -p enchufa-acciones drivers -- --nocapture --test-threads=1
+          $c = $LASTEXITCODE
+          if ($c -ne 0) { Get-Content C:\Windows\INF\setupapi.dev.log -Tail 250 }
+          exit $c
   clave:
     runs-on: windows-latest
     timeout-minutes: 10

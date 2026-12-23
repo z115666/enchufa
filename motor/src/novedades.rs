@@ -5,6 +5,10 @@ use serde_json::{json, Value};
 /// Clases que Enchufa no instala: si algo sale mal, el equipo puede no arrancar.
 const EXCLUIDAS: &[&str] = &["Firmware", "SCSIAdapter", "HDC", "DiskDrive", "Volume"];
 
+pub(crate) fn excluida(clase: &str) -> bool {
+    EXCLUIDAS.iter().any(|c| c.eq_ignore_ascii_case(clase))
+}
+
 /// Los títulos acaban en la versión: `MediaTek, Inc. - Net - 5.7.0.5275`.
 fn version(titulo: &str) -> &str {
     // O entre paréntesis: `SteelSeries ApS SoftwareComponent Driver Update (1.3.3.0)`.
@@ -45,7 +49,7 @@ pub fn a_vista(ns: &[Novedad], ds: &[Dispositivo]) -> Vec<Value> {
                 "nueva": nueva,
                 "proveedor": n.proveedor,
                 "fecha": n.fecha,
-                "excluida": EXCLUIDAS.iter().any(|c| c.eq_ignore_ascii_case(&n.clase)),
+                "excluida": excluida(&n.clase),
                 "antigua": antigua,
             })
         })

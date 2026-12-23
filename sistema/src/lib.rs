@@ -12,7 +12,11 @@ mod registros;
 #[cfg(windows)]
 mod reinicio;
 #[cfg(windows)]
+pub use dispositivos::buscar as dispositivo;
+#[cfg(windows)]
 pub use programas::version_fichero;
+#[cfg(windows)]
+pub use reinicio::leer as reinicio;
 
 use enchufa_motor::modelo::{Equipo, Novedad, Reinicio};
 

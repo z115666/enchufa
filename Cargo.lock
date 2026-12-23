@@ -706,7 +706,9 @@ dependencies = [
  "enchufa-motor",
  "enchufa-sistema",
  "flate2",
+ "serde_json",
  "sha2",
+ "windows",
  "windows-sys 0.101.0",
  "zip",
 ]

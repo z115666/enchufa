@@ -297,17 +297,15 @@ mod pruebas {
 
         // Uno más antiguo: Windows no lo pone, y se dice.
         let c = cambiar(&mut con("uno"), ID);
+        println!("{c:#?}");
         assert_eq!((c.fase, version().0), (Fase::Fin(Final::SinCambios), "2.0.0.0".into()));
 
         // Apagón justo después de instalar el malo, y además el anterior ya no está en Windows.
         let mut b = con("malo");
-        let mut corte = Cambio::default();
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            cambiar(&mut Apagon(&mut b), ID);
-        }));
-        assert!(r.is_err());
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cambiar(&mut Apagon(&mut b), ID)));
+        assert!(r.is_err(), "{r:#?}");
         assert_ne!(version().1, None, "el malo está puesto");
-        std::mem::swap(&mut corte, &mut ultimo(&raiz).expect("diario").expect("hay uno"));
+        let corte = ultimo(&raiz).expect("diario").expect("hay uno");
         assert_eq!(corte.fase, Fase::Instalando);
         pnputil(&["/delete-driver".as_ref(), corte.inf.as_ref(), "/force".as_ref()]).expect("quitar el anterior");
         let c = recuperar(&mut con("malo"), corte);

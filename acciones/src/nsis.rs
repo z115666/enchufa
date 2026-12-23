@@ -42,7 +42,7 @@ pub fn modulos(f: &mut (impl Read + Seek)) -> Vec<Programa> {
     let mut v: Vec<Programa> = Vec::new();
     // Los textos van en UTF-16 y pueden empezar en posición par o impar.
     for desde in [0, 1] {
-        let letras: Vec<u16> = c.get(desde..).unwrap_or_default().chunks_exact(2).map(|x| u16::from_le_bytes([x[0], x[1]])).collect();
+        let letras: Vec<u16> = c.get(desde..).unwrap_or_default().as_chunks::<2>().0.iter().map(|x| u16::from_le_bytes(*x)).collect();
         for t in letras.split(|x| *x == 0) {
             if let Some(m) = String::from_utf16(t).ok().and_then(|t| modulo(t.rsplit('\\').next()?)) {
                 if !v.iter().any(|x| x.nombre == m.nombre && x.version == m.version) {

@@ -103,7 +103,18 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Diario con «Deshacer» en cada acción
 - [ ] Momento oportuno: ni con batería, ni jugando, ni en una videollamada
 
+### Inglés (v0.4, antes de seguir añadiendo textos)
+- [ ] Todos los textos en un catálogo por idioma: ventana, motor, informe y consola
+- [ ] Idioma según Windows, con opción en Ajustes. Inglés si no hay traducción
+- [ ] La CI falla si falta una traducción
+
 ### Sprint 6: publicación (v1.0)
+- [ ] Consultar a Microsoft si admite una app que instala drivers de terceros ([docs/tienda.md](docs/tienda.md))
+- [ ] Edición MSIX probada
+- [ ] Matriz de QA completa
+- [ ] Política de privacidad y ficha de la Store en español e inglés
+- [ ] Tráiler en los dos idiomas, grabado con la app real
+- [ ] Decidir el precio y qué pasa con la descarga gratuita de GitHub
 - [ ] Instalador firmado, actualización de la app y README en español e inglés
 - [ ] QA en al menos dos equipos y comprobación con AVG
 
@@ -111,7 +122,6 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] **macOS:** diagnóstico USB y avisos de actualización del sistema. Los drivers de Apple llegan con macOS, así que la parte de drivers no se traslada tal cual.
 - [ ] Windows sobre ARM
 - [ ] Paquete de drivers para equipos sin red
-- [ ] Microsoft Store: comprobar antes si admite el servicio con privilegios
 
 ## Qué eventos lee
 

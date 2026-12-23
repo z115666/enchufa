@@ -39,6 +39,19 @@ Cada paso tiene que salir bien para pasar al siguiente. No habrá un botón para
 5. **Si el PC se reinicia a mitad:** al arrancar se lee el diario de la operación y se termina o se deshace.
 6. **Los 7 días siguientes:** se vigilan los eventos. Si aparecen fallos nuevos, se propone volver atrás.
 
+### Qué está construido y probado
+
+El orden de los pasos está en [`motor/src/cambio.rs`](../motor/src/cambio.rs) y lo que toca Windows, en [`acciones/src/drivers.rs`](../acciones/src/drivers.rs). Todavía no se usa desde la app.
+
+Cada subida fabrica tres drivers firmados en una máquina de GitHub, crea un dispositivo de prueba y comprueba que:
+
+- un driver que no arranca se retira solo y vuelve el anterior, sin dejar rastro;
+- uno que funciona se queda puesto;
+- si Windows no acepta el cambio, se dice y no se toca nada;
+- tras un corte justo después de instalar uno malo, vuelve el anterior desde la copia, aunque Windows ya no lo tenga.
+
+Falta probarlo con drivers de fabricantes, en dispositivos reales y con Windows Update.
+
 ### El punto de restauración no basta
 
 - Windows omite crear uno nuevo si ya hay otro de las últimas 24 horas, y aun así responde que todo ha ido bien. Hay que comprobar que existe de verdad.

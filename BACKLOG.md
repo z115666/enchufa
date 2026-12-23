@@ -74,8 +74,12 @@ Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el
 
 ### Sprint 3: actualizar con red de seguridad (v0.3)
 - [x] Búsqueda en Windows Update, opcionales incluidos (0.2.2, solo busca)
-- [ ] Punto de restauración y copia previa
-- [ ] Instalación de uno en uno, prueba y vuelta atrás
+- [x] Motor del cambio: copia, instalación, prueba, vuelta atrás y recuperación tras un apagón. Probado en la CI con drivers reales y fallos provocados. Aún no se usa desde la ventana
+- [ ] Conectarlo a la ventana, con el permiso de Windows y las pantallas del prototipo aprobado
+- [ ] Descargar e instalar desde Windows Update un driver concreto
+- [ ] Punto de restauración, comprobando que existe de verdad
+- [ ] Al abrir Enchufa, terminar o deshacer lo que un apagón dejó a medias
+- [ ] Borrar las copias antiguas que ya no hagan falta
 - [ ] Pantalla de copias
 
 Aceptación: probado antes en máquina virtual con instantánea. Un fallo provocado recupera el driver anterior.

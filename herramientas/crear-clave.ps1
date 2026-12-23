@@ -64,14 +64,14 @@ try {
         $yo = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         & "$env:SystemRoot\System32\icacls.exe" $Carpeta /inheritance:r /grant:r "*${yo}:(OI)(CI)F" | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'No he podido proteger la carpeta de la clave' }
-        if ($Prueba) {
-            Tauri signer generate --ci -p $Prueba -w $clave | Out-Null
-        } else {
+        # Con Start-Process la herramienta usa la consola directamente y la contraseña no pasa por este guion.
+        $orden = '"' + (Join-Path $obra 'node_modules\@tauri-apps\cli\tauri.js') + '" signer generate -w "' + $clave + '"'
+        if ($Prueba) { $orden += " --ci -p $Prueba" } else {
             Write-Host 'Te pide una contraseña dos veces. Al escribir no se ve nada: es normal.'
             Write-Host 'Usa una nueva y larga, y guárdala YA en tu gestor de contraseñas.' -ForegroundColor Yellow
-            Tauri signer generate -w $clave
         }
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $clave)) { throw 'No se ha creado la clave' }
+        $h = Start-Process (Join-Path $obra 'node\bin\node.exe') $orden -NoNewWindow -Wait -PassThru
+        if ($h.ExitCode -ne 0 -or -not (Test-Path $clave)) { throw 'No se ha creado la clave' }
     }
 
     Titulo '3 de 4. Compruebo que firma'
@@ -95,7 +95,7 @@ try {
         if ($bien) { break }
         Write-Host 'Esa contraseña no abre la clave.' -ForegroundColor Yellow
     }
-    if (-not $bien) { throw 'La clave no se ha podido comprobar' }
+    if (-not $bien) { throw "La clave no se ha podido comprobar. Si has olvidado la contraseña y aún no la has subido a GitHub, borra $Carpeta y empieza otra vez" }
     Copy-Item "$clave.pub" (Join-Path $Publica 'clave-publica.txt') -Force
     Write-Host 'La clave funciona.'
 

@@ -61,9 +61,10 @@ try {
     } else {
         New-Item -ItemType Directory -Force $Carpeta | Out-Null
         # Solo tu usuario puede leer la carpeta.
-        $yo = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-        & "$env:SystemRoot\System32\icacls.exe" $Carpeta /inheritance:r /grant:r "*${yo}:(OI)(CI)F" | Out-Null
-        if ($LASTEXITCODE -ne 0) { throw 'No he podido proteger la carpeta de la clave' }
+        $permisos = New-Object Security.AccessControl.DirectorySecurity
+        $permisos.SetAccessRuleProtection($true, $false)
+        $permisos.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule ([Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow')))
+        (Get-Item $Carpeta).SetAccessControl($permisos)
         # Con Start-Process la herramienta usa la consola directamente y la contraseña no pasa por este guion.
         $orden = '"' + (Join-Path $obra 'node_modules\@tauri-apps\cli\tauri.js') + '" signer generate -w "' + $clave + '"'
         if ($Prueba) { $orden += " --ci -p $Prueba" } else {

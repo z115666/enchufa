@@ -136,8 +136,10 @@ jobs:
           ./herramientas/crear-clave.ps1 -Carpeta $c -Publica $p -Prueba usar-y-tirar
           if (-not (Test-Path "$p/clave-publica.txt")) { throw "No ha dejado la clave publica" }
           if (Test-Path "$p/enchufa.key") { throw "Ha dejado la privada donde no debe" }
-          $a = (Get-Acl $c).Access; $a | Format-Table IdentityReference, FileSystemRights
-          if (@($a).Count -ne 1) { throw "La carpeta la puede leer alguien mas" }
+          foreach ($x in $c, "$c/enchufa.key") {
+            $a = @((Get-Acl $x).Access); $a | Format-Table IdentityReference, FileSystemRights
+            if ($a.Count -ne 1) { throw "Lo puede leer alguien mas: $x" }
+          }
           if (Get-ChildItem ([IO.Path]::GetTempPath()) -Filter "enchufa-*") { throw "Ha dejado restos" }
           $antes = (Get-FileHash "$c/enchufa.key").Hash
           ./herramientas/crear-clave.ps1 -Carpeta $c -Publica $p -Prueba usar-y-tirar

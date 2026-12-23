@@ -37,5 +37,5 @@ Compilarlo dos veces puede dar archivos distintos byte a byte. Todavía no es un
 
 - No ha pasado ninguna auditoría externa.
 - El instalador aún no lleva firma de Windows.
-- Aún no hay ninguna versión publicada con firma de actualización.
+- La firma de las actualizaciones está ensayada en GitHub, pero aún no hay ninguna versión publicada.
 - La instalación de drivers con copia y vuelta atrás está diseñada, no construida.

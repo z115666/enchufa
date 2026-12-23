@@ -138,6 +138,7 @@ Aceptación: probado antes en máquina virtual con instantánea. Un fallo provoc
 - [ ] Certificado de firma para la edición web
 - [ ] Enviar cada versión a Microsoft Defender para su análisis
 - [x] Generar la clave de firma de las actualizaciones y guardar sus dos secretos en GitHub (Alberto)
+- [x] Ensayo de firma en GitHub: la firma de la 0.5.2 corresponde a la clave pública que lleva la app
 - [ ] Primera versión publicada y prueba de una actualización de verdad, de una versión a la siguiente
 - [x] Probar la 0.4.0 en el PC de Alberto: instalada, y acepta el instalador firmado de GIGABYTE Control Center
 - [x] GIGABYTE Control Center seguía en la 26.11.17.01 porque es la que trae el paquete 26.12.14.01

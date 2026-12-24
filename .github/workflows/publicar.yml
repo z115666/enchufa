@@ -2,11 +2,12 @@
 # Con la casilla, además publica la versión que dice Cargo.toml y crea su etiqueta.
 # La clave solo está en el trabajo «firmar», que no compila ni ejecuta el código del proyecto ni el de sus dependencias.
 name: Publicar
+run-name: ${{ inputs.publicar && 'PUBLICA la versión' || 'Solo ensayo, no publica nada' }}
 on:
   workflow_dispatch:
     inputs:
       publicar:
-        description: Publicar esta versión para todo el mundo
+        description: MARCA ESTA CASILLA para publicar. Sin marcarla solo se ensaya
         type: boolean
         default: false
 permissions:

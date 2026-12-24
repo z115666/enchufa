@@ -4,7 +4,7 @@
 
 Revisa los drivers, los dispositivos USB y los registros de Windows, y explica qué falla, desde cuándo y quién puede arreglarlo.
 
-**Versión 0.5.** Todavía no instala drivers, no reinicia dispositivos y no borra nada. Lo único que ejecuta, y con tu permiso, es el instalador oficial de GIGABYTE Control Center después de comprobar su firma.
+**Versión 0.6.** Instala los drivers que ofrece Windows Update, de uno en uno y con tu permiso: guarda copia, prueba el nuevo y, si falla, vuelve solo al anterior. No toca los de disco ni el firmware. También puede lanzar el instalador oficial de GIGABYTE Control Center después de comprobar su firma. Cómo lo hace y qué falta por probar, en [docs/drivers-de-terceros.md](docs/drivers-de-terceros.md).
 
 Compara tus drivers con los fallos de seguridad publicados y dice cuál conviene arreglar antes. Los detalles están en [docs/seguridad-cve.md](docs/seguridad-cve.md).
 
@@ -48,7 +48,7 @@ Plan y sprints en [BACKLOG.md](BACKLOG.md). Seguridad en [SECURITY.md](SECURITY.
 
 ## English
 
-Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.5 doesn't install drivers yet**. The only thing it runs, with your permission, is the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. [Download the latest version](https://github.com/z115666/enchufa/releases/latest). Updates are signed and checked before installing. Windows may warn about an unknown publisher, because the installer has no Windows code signature yet. Reports hide serial numbers.
+Enchufa checks Windows drivers, USB devices and event logs, and explains what is failing, since when, and who can fix it. **Version 0.6 installs the drivers offered by Windows Update**, one at a time and with your permission: it saves a copy, tests the new one and goes back on its own if it fails. It leaves disk drivers and firmware alone. It can also run the official GIGABYTE Control Center installer, after checking its signature. The app speaks English and Spanish and follows the Windows language. [Download the latest version](https://github.com/z115666/enchufa/releases/latest). Updates are signed and checked before installing. Windows may warn about an unknown publisher, because the installer has no Windows code signature yet. Reports hide serial numbers.
 
 ## Licencia
 

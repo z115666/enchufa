@@ -75,11 +75,15 @@ Aceptación: no pide permisos de administrador y no cambia nada. Coincide con el
 ### Sprint 3: actualizar con red de seguridad (v0.3)
 - [x] Búsqueda en Windows Update, opcionales incluidos (0.2.2, solo busca)
 - [x] Motor del cambio: copia, instalación, prueba, vuelta atrás y recuperación tras un apagón. Probado en la CI con drivers reales y fallos provocados. Aún no se usa desde la ventana
-- [ ] Conectarlo a la ventana, con el permiso de Windows y las pantallas del prototipo aprobado
-- [ ] Descargar e instalar desde Windows Update un driver concreto
-- [ ] Punto de restauración, comprobando que existe de verdad
-- [ ] Al abrir Enchufa, terminar o deshacer lo que un apagón dejó a medias
-- [ ] Borrar las copias antiguas que ya no hagan falta
+- [x] Conectado a la ventana, con el permiso de Windows y las pantallas del prototipo aprobado (0.6.0)
+- [x] Descargar e instalar desde Windows Update una actualización concreta (0.6.0). En la CI se prueba con una de Defender: allí no hay drivers pendientes
+- [ ] Verlo con un driver real en un equipo real, cuando Windows Update ofrezca uno
+- [x] Punto de restauración, comprobando que existe (0.6.0)
+- [ ] Probar el punto de restauración en Windows 11: las máquinas de GitHub son Windows Server y no lo tienen
+- [x] Al abrir Enchufa, terminar o deshacer lo que un apagón dejó a medias (0.6.0)
+- [ ] Cancelar la descarga de un driver a medias
+- [x] Borrar las copias que ya no hacen falta (0.6.0)
+- [ ] Instalar varios drivers seguidos con un solo permiso
 - [ ] Pantalla de copias
 
 Aceptación: probado antes en máquina virtual con instantánea. Un fallo provocado recupera el driver anterior.

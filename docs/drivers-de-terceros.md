@@ -41,16 +41,29 @@ Cada paso tiene que salir bien para pasar al siguiente. No habrá un botón para
 
 ### Qué está construido y probado
 
-El orden de los pasos está en [`motor/src/cambio.rs`](../motor/src/cambio.rs) y lo que toca Windows, en [`acciones/src/drivers.rs`](../acciones/src/drivers.rs). Todavía no se usa desde la app.
+Desde la 0.6.0, Enchufa instala los drivers que ofrece Windows Update. El orden de los pasos está en [`motor/src/cambio.rs`](../motor/src/cambio.rs), lo que toca Windows en [`acciones/src/drivers.rs`](../acciones/src/drivers.rs) y la descarga en [`acciones/src/wu.rs`](../acciones/src/wu.rs).
 
-Cada subida fabrica tres drivers firmados en una máquina de GitHub, crea un dispositivo de prueba y comprueba que:
+Cada subida fabrica cuatro drivers firmados en una máquina de GitHub, crea un dispositivo de prueba y comprueba que:
 
 - un driver que no arranca se retira solo y vuelve el anterior, sin dejar rastro;
-- uno que funciona se queda puesto;
+- uno que funciona se queda puesto, y se puede volver atrás a petición;
 - si Windows no acepta el cambio, se dice y no se toca nada;
-- tras un corte justo después de instalar uno malo, vuelve el anterior desde la copia, aunque Windows ya no lo tenga.
+- tras un corte justo después de instalar uno malo, vuelve el anterior desde la copia, aunque Windows ya no lo tenga;
+- si Windows prefiere otro driver malo que ya tenía guardado, se impone la copia sin borrar lo que no puso Enchufa;
+- Windows Update descarga e instala de verdad una actualización elegida.
 
-Falta probarlo con drivers de fabricantes, en dispositivos reales y con Windows Update.
+Falta verlo con un driver de fabricante en un dispositivo real, y con puntos de restauración, que las máquinas de GitHub no tienen.
+
+### El proceso con permisos
+
+La ventana nunca tiene permisos de administrador. Para cambiar un driver se abre un segundo proceso, que:
+
+- solo admite tres órdenes: cambiar, recuperar y volver. Recibe el identificador de la actualización y vuelve a buscar por su cuenta el driver y el dispositivo;
+- escribe el diario y las copias en una carpeta de `ProgramData` en la que solo escriben los administradores. Si la ha creado otro usuario, no la usa;
+- pregunta a Windows dónde están sus carpetas, sin fiarse de variables de entorno;
+- no puede ejecutarse dos veces a la vez.
+
+Riesgo conocido: Enchufa se instala para un solo usuario, así que un programa malicioso que ya corra con esa cuenta podría sustituir `enchufa.exe` y esperar a que aceptes el aviso. Es común a todos los programas instalados así. Se reduce con la firma de código, que hará que Windows enseñe el editor.
 
 ### El punto de restauración no basta
 
